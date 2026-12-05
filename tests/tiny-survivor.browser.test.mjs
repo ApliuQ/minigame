@@ -82,8 +82,6 @@ test("Tiny Survivor: real touch joystick, three-way upgrades and natural settlem
     assert.equal(result.mute, true);
     await tap(page, 195, 530);
     await page.clock.runFor(33);
-    await tap(page, 270, 500);
-    await page.clock.runFor(33);
     assert.equal(await state(page), "camp");
     await tap(page, 200, result.coins >= 16 ? 300 : 492);
     await page.clock.runFor(33);
@@ -100,6 +98,35 @@ test("Tiny Survivor: real touch joystick, three-way upgrades and natural settlem
     await page.clock.install({ time: date });
     await page.clock.pauseAt(new Date(date.getTime() + 1000));
     await page.addInitScript(() => { Math.random = () => 42 / 4294967296; });
+  });
+});
+
+test("Tiny Survivor: first stationary hit teaches steering; victory opens camp directly", async () => {
+  await visit(async (page) => {
+    await page.clock.runFor(70);
+    await tap(page, 195, 417); await page.clock.runFor(100);
+    assert.match(await page.locator("#announcement").textContent(), /拖动摇杆走位 · 躲开敌人/);
+    await shot(page, "first-hurt");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [await point(page, 195, 656)] });
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [await point(page, 235, 656)] });
+    await page.clock.runFor(100);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    assert.equal(await state(page), "result");
+    assert.match(await page.locator("#announcement").textContent(), /守林成功/);
+    await tap(page, 195, 530); await page.clock.runFor(50);
+    assert.equal(await state(page), "camp");
+  }, async (page) => {
+    const time = Date.UTC(2026, 11, 5, 12);
+    await page.clock.install({ time }); await page.clock.pauseAt(time + 1000);
+    const raw = await readFile(new URL("core.js", url), "utf8");
+    await page.route("**/core.js", (route) => route.fulfill({ contentType: "application/javascript", body: `${raw}
+      { const step = TinySim.step; let hit = false;
+        TinySim.step = (run, x, y) => {
+          if (!hit) { hit = true; run.events.push({ type: "hurt" }); }
+          if (Math.hypot(x, y) > .08) { run.status = "won"; run.events.push({ type: "result" }); }
+          else step(run, x, y);
+        }; }` }));
   });
 });
 

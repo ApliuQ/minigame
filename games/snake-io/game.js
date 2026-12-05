@@ -9,7 +9,7 @@
   let data=S.profile();
   try { data=S.profile(JSON.parse(localStorage.getItem(key))??{}); } catch {}
   let screen="home",modal=null,run,cam,frame=null,last=null,carry=0,tab="skin",buttons=[],joystick,accelerate,menuPress,feed=[],fx=[],audio;
-  let cursorAngle=NaN,visible=0;
+  let cursorAngle=NaN,visible=0,rankOpen=true;
   const held=new Set(),clearInputs=()=>{ joystick=accelerate=menuPress=null; held.clear(); cursorAngle=NaN; };
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
@@ -144,9 +144,12 @@
     btn("pause",266,36,43,40,"Ⅱ",()=>show("pause"));
     btn("mute",319,36,42,40,data.mute?"♪×":"♪",()=>{ data.mute=!data.mute; save(); wake(); });
     mini();
-    box(247,109,128,243,12,"#173033e5","#648477");
-    text("长度榜 / TOP 10",259,127,{ size:11,color:mint,font:mono });
-    run.rank.slice(0,10).forEach((s,i)=>{
+    box(247,109,128,rankOpen?243:39,12,"#173033e5","#648477");
+    const place=run.rank.indexOf(run.player)+1;
+    text(rankOpen?"长度榜 / TOP 10":`当前第 ${place} 名`,259,128,{ size:11,color:mint,font:mono });
+    text(rankOpen?"▴":"▾",364,128,{ size:14,align:"right",color:mint });
+    buttons.push({ id:"rank",x:247,y:109,w:128,h:39,fn:()=>{ rankOpen=!rankOpen; paint(); } });
+    if (rankOpen) run.rank.slice(0,10).forEach((s,i)=>{
       const y=150+i*19.2;
       if (!s.id) box(253,y-8.5,116,17,4,"#476553");
       text(i+1,258,y,{ size:10,font:mono,color:dim });
@@ -161,7 +164,7 @@
       const x=(s.x-cam.x)*cam.zoom,y=(s.y-cam.y)*cam.zoom;
       const labelY=y-S.rad(s)*cam.zoom-9;
       if (s.id && s.alive && x>25 && x<W-25 && labelY>99 && labelY<693 &&
-          (x>127||labelY>215) && (x<221||labelY>360) && (x>220||labelY<210||labelY>290||!feed.length)) {
+          (x>127||labelY>215) && (x<221||labelY>(rankOpen?360:155)) && (x>220||labelY<210||labelY>290||!feed.length)) {
         text(s.name,x,labelY,{ align:"center",size:9,color:"#eff0cf" });
       }
     }
@@ -216,6 +219,7 @@
     if (screen==="field") {
       canvas.dataset.visibleAi=visible; canvas.dataset.food=run.foodCount;
       canvas.dataset.length=len(run.player); canvas.dataset.boost=run.player.boost;
+      canvas.dataset.rank=rankOpen?"open":"closed"; canvas.dataset.phase=run.phase;
       if (!modal && !document.hidden) paint();
     }
   }

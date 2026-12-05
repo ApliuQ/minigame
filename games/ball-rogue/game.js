@@ -179,6 +179,8 @@
       const x=S.X+i*CELL,y=S.Y+j*CELL;
       if (y+46<FLOOR) box(x+2,y+2,CELL-4,CELL-4,7,(i+j)%2 ? "#191830" : "#1d1b35");
     }
+    const danger=run.bricks.some((b)=>b.hp>0&&S.rect(b).y+2*CELL>=FLOOR);
+    if (danger) box(S.LEFT,FLOOR-CELL-41,S.RIGHT-S.LEFT,CELL,5,"#ac3f5a55","#ff9b99");
     for (const b of run.bricks) if (b.hp>0) brickView(b);
     for (const r of run.rings) {
       const p=S.center(r);
@@ -198,7 +200,7 @@
       for (const p of path.slice(1)) circle(p.x,p.y,4,"#ffebac");
     }
     drawFX(now);
-    ctx.setLineDash([5,6]); line(S.LEFT,FLOOR,S.RIGHT,FLOOR,"#c582a7",1); ctx.setLineDash([]);
+    ctx.setLineDash([5,6]); line(S.LEFT,FLOOR,S.RIGHT,FLOOR,danger?"#ff9b99":"#c582a7",danger?2:1); ctx.setLineDash([]);
     circle(run.x,FLOOR-1,17,"#383354","#a494bf");
     marble(run.x,FLOOR-1,S.radius(run),color);
     if (run.first!==null && run.phase==="fire") circle(run.first,FLOOR,8,null,"#ead8ff",1.3);
@@ -260,7 +262,7 @@
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
   const buttonAt=(p)=>buttons.findLast((b)=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h);
-  const launcher=(p)=>!modal&&screen==="field"&&run.phase==="aim"&&Math.abs(p.x-run.x)<=38&&Math.abs(p.y-FLOOR)<=38;
+  const launcher=(p)=>!modal&&screen==="field"&&run.phase==="aim"&&p.y>=FLOOR-38&&p.y<=FLOOR+75;
   canvas.addEventListener("pointerdown",(e)=>{
     if (e.button!==0 || !e.isPrimary) return;
     const p=point(e),b=buttonAt(p);

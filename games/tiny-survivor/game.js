@@ -46,7 +46,7 @@
   let scene = "home", modal = null, run, summary, audio, pointer, stick, backdrop;
   let frame = null, previous = 0, bank = 0, shakeUntil = 0, hitUntil = 0;
   let message = "", messageUntil = 0, noticeTimer;
-  let hits = [], moving = false;
+  let hits = [], moving = false, teachStick = false, stickHintUntil = 0;
   const keys = new Set();
 
   function invalidate() {
@@ -76,6 +76,7 @@
     run = C.createRun(profile);
     summary = null; scene = "field";
     shakeUntil = 0; hitUntil = 0;
+    teachStick = !profile.best; stickHintUntil = 0;
     show(null);
     say("拖动摇杆走位 · 武器会自动攻击");
     sound("begin");
@@ -131,6 +132,10 @@
     if (event.type === "hurt") {
       hitUntil = now + 155;
       if (!reduced.matches) shakeUntil = now + 145;
+      if (teachStick && !moving && now >= stickHintUntil) {
+        stickHintUntil = now + 2700;
+        say("拖动摇杆走位 · 躲开敌人", 2700);
+      }
       sound("hurt"); return;
     }
     if (event.type === "hit") { sound("hit"); return; }
@@ -162,6 +167,7 @@
     const ky = Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup"));
     const dx = stick?.dx ?? kx, dy = stick?.dy ?? ky;
     moving = Math.hypot(dx, dy) > 0.08;
+    if (moving) { teachStick = false; stickHintUntil = 0; }
     while (bank >= C.DT && (run.status === "live" || run.status === "slow")) {
       C.step(run, dx, dy);
       bank -= C.DT;
@@ -345,7 +351,12 @@
       A.text(ctx, "苔冠王", 38, 170, { color: "#fff0cc", size: 12, weight: 900 });
       meter(104, 167, 245, run.boss.hp / run.boss.maxHp, "#f08f8d");
     }
-    if (stick) {
+    if (!modal && now < stickHintUntil) {
+      const x = stick?.x ?? 195, y = stick?.y ?? 656;
+      A.ellipse(ctx, x, y, 46, 46, null, "#ffebb1", 3);
+      A.ellipse(ctx, x, y, 28, 28, "#fcf9dcb8", "#466e58");
+      A.ellipse(ctx, x, y, 13, 13, "#297b6d");
+    } else if (stick) {
       A.ellipse(ctx, stick.x, stick.y, 39, 39, "#fcf9dc83", "#466e58af", 1.6);
       A.ellipse(ctx, stick.x + stick.dx * 29, stick.y + stick.dy * 29, 17, 17, "#297b6da4", "#fdf9df");
     } else if (run.time < 12 && !modal) {
@@ -445,7 +456,7 @@
       centered(`收获 ${summary} 金币  ·  最佳 ${time(profile.best)}`, 388, { color: muted, size: 13 });
       if (run.time >= C.DURATION - 1e-8 && run.status !== "won") centered("撑过五分钟了，下次记得击破苔冠王", 415, { size: 11 });
       primary("restart", 442, "再巡一趟", fresh);
-      secondary("home", 510, "回营地强化", home);
+      secondary("home", 510, "回营地强化", () => { home(); show("camp"); });
       secondary("lobby", 564, "返回游戏大厅", lobby);
     }
   }

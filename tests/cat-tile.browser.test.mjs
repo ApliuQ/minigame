@@ -93,6 +93,36 @@ test("Cat Tile: real touches clear tutorial and two stacked levels; stars surviv
   });
 });
 
+test("Cat Tile: endless title leaves room for pause and tray warns at five tiles", { timeout: 30000 }, async () => {
+  await playInBrowser(async (page) => {
+    await page.evaluate(() => {
+      const fill = CanvasRenderingContext2D.prototype.fillText;
+      window.trayWarnings = 0;
+      CanvasRenderingContext2D.prototype.fillText = function (label, x, y, maxWidth) {
+        if (String(label).startsWith("不打烊 · 第")) window.titleRight = x + Math.min(this.measureText(label).width, maxWidth ?? Infinity);
+        if (String(label).startsWith("危险 ·")) window.trayWarnings++;
+        return fill.apply(this, arguments);
+      };
+    });
+    await tap(page, 270, 601);
+    await screen(page, "game");
+    assert.ok(await page.evaluate(() => titleRight <= 256));
+    const board = C.makeBoard({ mode: "endless", level: 1 });
+    const model = C.createSession(board);
+    while (model.tray.length < 5) {
+      const next = model.tiles.find((tile) => C.isFree(model, tile.id)
+        && model.tray.filter((id) => model.tiles[id].kind === tile.kind).length < 2);
+      assert.ok(next);
+      C.select(model, next.id);
+      await pick(page, board, next.id);
+      if (model.tray.length < 5) assert.equal(await page.evaluate(() => trayWarnings), 0);
+    }
+    await page.waitForFunction(() => trayWarnings > 0);
+    await saveShot(page, "endless-danger");
+    await tap(page, 290, 60); await screen(page, "pause");
+  });
+});
+
 test("Cat Tile: tray overflow, undo, simulated ad, visibility pause, and return to lobby", { timeout: 30_000 }, async () => {
   await playInBrowser(async (page) => {
     const date = new Date(2026, 11, 5, 12);

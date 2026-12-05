@@ -27,6 +27,11 @@ test("Snake IO: real touch steers and sprints, a crash ends the run, revive is o
     assert.ok(Number(await cv.getAttribute("data-visible-ai"))>=20);
     assert.ok(Number(await cv.getAttribute("data-food"))>=104000);
     await shot("arena");
+    await tap(313,130);
+    assert.equal(await cv.getAttribute("data-rank"),"closed");
+    await shot("rank-collapsed");
+    await tap(313,130);
+    assert.equal(await cv.getAttribute("data-rank"),"open");
     await touch("touchStart",[79,721,0]); await touch("touchMove",[109,716,0]);
     await page.clock.runFor(320);
     await touch("touchStart",[109,716,0],[311,722,1]);
@@ -56,16 +61,50 @@ test("Snake IO: real touch steers and sprints, a crash ends the run, revive is o
   } finally { await browser.close(); }
 });
 
-test("Snake IO: dense opening sustains 60 Hz on a desktop Chromium touch viewport",{ timeout:40000 },async(t)=>{
+test("Snake IO: rotating touch steering completes a full five-minute ranked match",{ timeout:150000 },async(t)=>{
+  const browser=await launch();
+  try {
+    const page=await browser.newPage(mobile),cv=page.locator("canvas");
+    const at=Date.UTC(2026,11,5,12);
+    await page.addInitScript(()=>{ Date.now=()=>642; });
+    await page.clock.install({ time:at }); await page.clock.pauseAt(at+1000);
+    await page.addInitScript(()=>{
+      // Render at 15 Hz under the virtual clock; the game still simulates at 60 Hz.
+      requestAnimationFrame=(callback)=>setTimeout(()=>callback(performance.now()),64);
+      cancelAnimationFrame=clearTimeout;
+    });
+    await page.goto(url); await page.clock.runFor(130);
+    const rect=await cv.boundingBox(),cdp=await page.context().newCDPSession(page);
+    const p=(x,y)=>({ x:rect.x+x*rect.width/390,y:rect.y+y*rect.height/820 });
+    const tap=async(x,y)=>{ const to=p(x,y); await page.touchscreen.tap(to.x,to.y); await page.clock.runFor(130); };
+    const touch=(type,point)=>cdp.send("Input.dispatchTouchEvent",{ type,touchPoints:point?[point]:[] });
+    const screen=()=>cv.getAttribute("data-screen");
+    await tap(195,575); assert.equal(await screen(),"field");
+    await tap(312,130);
+    await touch("touchStart",p(81,728));
+    for (let i=0;i<160&&await screen()==="field";i++) {
+      const a=i*.54;
+      await touch("touchMove",p(81+31*Math.cos(a),728+31*Math.sin(a)));
+      await page.clock.runFor(2000);
+    }
+    await touch("touchEnd");
+    assert.equal(await screen(),"result");
+    assert.equal(await cv.getAttribute("data-phase"),"done");
+    const dir=process.env.SNAKE_IO_SCREENSHOTS;
+    if (dir) await page.screenshot({ clip:rect,path:join(dir,"snake-io-timed-finish.png") });
+    t.diagnostic(`completed timed match at length ${await cv.getAttribute("data-length")}`);
+  } finally { await browser.close(); }
+});
+
+test("Snake IO: dense opening sustains 60 Hz on a desktop Chromium touch viewport",{ timeout:70000 },async(t)=>{
   const browser=await launch();
   try {
     const page=await browser.newPage(mobile),cv=page.locator("canvas");
     const wait=(name)=>page.locator(`canvas[data-screen="${name}"]`).waitFor();
     const samples=[],counts=[];
-    for (const seed of [628,644,655,634,642]) {
-      if (page.url()==="about:blank") {
-        await page.addInitScript(()=>{ Date.now=()=>Number(new URL(location.href).searchParams.get("seed")); });
-      }
+    await page.addInitScript(()=>{ Date.now=()=>Number(new URL(location.href).searchParams.get("seed")); });
+    const openings=[628,644,655,634,642];
+    for (const seed of [...openings,...openings]) {
       await page.goto(`${url}?seed=${seed}`); await wait("home");
       const rect=await cv.boundingBox();
       await page.touchscreen.tap(rect.x+rect.width*.5,rect.y+rect.height*(574/820));

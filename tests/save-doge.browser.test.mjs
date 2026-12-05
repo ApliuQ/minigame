@@ -7,7 +7,7 @@ import levels from "../games/save-doge/levels.js";
 const url=new URL("../games/save-doge/index.html",import.meta.url).href;
 const shots=process.env.SAVE_DOGE_SCREENSHOTS;
 
-test("Save Doge: touch draws a shield, survives a swarm, fails a weak stroke, shows hints and persists stars",{ timeout:65000 },async()=>{
+test("Save Doge: touch saves three-star runs through level 30, fails weak strokes and persists stars",{ timeout:100000 },async()=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
     const page=await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
@@ -40,6 +40,8 @@ test("Save Doge: touch draws a shield, survives a swarm, fails a weak stroke, sh
     const first=levels.level(1);
     await tap(...first.dog);
     assert.match(await notice.textContent(),/空白处起笔/);
+    await draw([[40,175],[46,179]]);
+    assert.match(await notice.textContent(),/线太短/);
     await tap(101,754); assert.equal(await screen(),"ad");
     await page.clock.runFor(940);
     assert.equal(await screen(),"field");
@@ -74,6 +76,23 @@ test("Save Doge: touch draws a shield, survives a swarm, fails a weak stroke, sh
     assert.equal(await phase(),"won"); assert.equal((await state()).stars[2],3);
     await tap(195,629); await tap(195,645);
     await page.waitForURL(new URL("../../index.html",url).href);
+    await page.goto(url);
+    await page.evaluate(()=>localStorage.setItem("pocket-arcade:save-doge:v1",JSON.stringify({
+      stars:Object.fromEntries(Array.from({ length:29 },(_,i)=>[i+1,3])),mute:true,
+    })));
+    await page.reload(); await page.clock.runFor(65);
+    await tap(195,585); await tap(195,337);
+    await draw(levels.level(13).ref);
+    await page.clock.runFor(10300);
+    assert.equal(await phase(),"won");
+    await tap(195,629); await tap(195,585); await tap(335,567);
+    await draw(levels.level(30).ref);
+    assert.equal(await phase(),"swarm");
+    await page.clock.runFor(2300); await shot("late-swarm");
+    await page.clock.runFor(8100);
+    assert.equal(await phase(),"won");
+    assert.equal((await state()).stars[30],3);
+    await shot("late-win");
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });

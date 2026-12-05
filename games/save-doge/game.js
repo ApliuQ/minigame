@@ -12,7 +12,7 @@
     for (let i=1;i<=S.LEVELS;i++) if ([1,2,3].includes(p?.stars?.[i])) data.stars[i]=p.stars[i];
     data.mute=p?.mute===true;
   } catch {}
-  let screen="home",modal=null,run,press,frame=null,last=null,carry=0,buttons=[],hint=false,audio,buzz,bursts=[];
+  let screen="home",modal=null,run,press,frame=null,last=null,carry=0,buttons=[],hint=false,audio,buzz,bursts=[],draftNote="";
   const unlock=()=>Math.min(S.LEVELS,1+Math.max(0,...Object.keys(data.stars).map(Number)));
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
@@ -53,7 +53,7 @@
   function show(m) { modal=m; press=null; carry=0; last=null; if (m) hum(false); paint(); }
   function home() { hum(false); run=null; screen="home"; show(null); }
   function start(n) {
-    run=S.create(n); hint=false; screen="field"; bursts=[];
+    run=S.create(n); hint=false; screen="field"; bursts=[]; draftNote="";
     const ctx=scenery.getContext("2d"); ctx.clearRect(0,0,W,H); A.meadow(ctx,run.level.group);
     show(null); say("在空白处画一笔，抬手开始防守");
   }
@@ -157,7 +157,7 @@
     c.restore();
     box(c,18,154,354,514,18,null,"#88a18b");
     if (draw) {
-      mid(hint?"从圆点沿虚线画一笔":"空白处起笔 · 抬手释放 · 保护 10 秒",703,{ size:13,color:dim });
+      mid(draftNote||(hint?"从圆点沿虚线画一笔":"空白处起笔 · 抬手释放 · 保护 10 秒"),703,{ size:13,color:draftNote?"#8b4b40":dim });
       button("hint",24,731,163,47,hint?"隐藏提示":"提示 · 模拟广告",()=>{ S.cancel(run); if (hint) hint=false; else previewHint(); });
       button("retry",202,731,164,47,"重开本关",()=>start(run.level.n));
     } else {
@@ -175,7 +175,7 @@
       mid(win?"★".repeat(stars)+"☆".repeat(3-stars):cause,399,{ size:win?36:17,color:gold });
       mid(win?`撑满 10 秒 · 用墨 ${Math.round(run.ink/run.level.ink*100)}%`:`坚持了 ${run.t.toFixed(1)} 秒 · 再画一笔试试`,449,{ size:14,color:dim });
       const next=win&&run.level.n<S.LEVELS;
-      big("next",493,next?"下一关":"再试一次",()=>start(run.level.n+Number(next)),true);
+      big("next",493,next?"下一关":win?"再玩本关":"再试一次",()=>start(run.level.n+Number(next)),true);
       big("levels",551,"选择关卡",()=>{ screen="levels"; show(null); });
       big("home",607,"返回首页",home);
     } else if (modal==="ad") {
@@ -215,16 +215,23 @@
     if (!e.isPrimary||e.button!==0) return;
     const p=point(e),b=buttonAt(p);
     if (!b && (!canDraw()||!S.begin(run,p.x,p.y))) {
-      if (canDraw() && p.y>=S.TOP && p.y<S.END) say("请从空白处起笔");
+      if (canDraw() && p.y>=S.TOP && p.y<S.END) {
+        draftNote="请从空白处起笔"; say(draftNote); paint();
+      }
       return;
     }
+    if (!b) draftNote="";
     wake(); press={ pointer:e.pointerId,id:b?.id,draw:!b };
     canvas.setPointerCapture(e.pointerId); paint();
   });
   canvas.addEventListener("pointermove",(e)=>{
     if (press?.pointer===e.pointerId&&press.draw) {
       for (const sample of e.getCoalescedEvents?.().length?e.getCoalescedEvents():[e]) {
-        const { x,y }=point(sample); S.extend(run,x,y);
+        const { x,y }=point(sample);
+        const moved=S.extend(run,x,y),end=run.stroke.at(-1);
+        if (Math.hypot(x-end[0],y-end[1])>11) {
+          draftNote=run.ink>=run.level.ink-.2?"墨水用完了 · 抬手放下":"挡住了 · 从笔尖绕开障碍";
+        } else if (moved) draftNote="";
       }
       paint();
     }
@@ -235,6 +242,7 @@
     if (down.draw && canDraw()) {
       S.extend(run,p.x,p.y);
       if (S.release(run)) say("蜂群出动，守住十秒！");
+      else { draftNote="线太短了 · 拉长再松手"; say(draftNote); }
     } else if (b&&down.id===b.id) b.fn();
     paint();
   });

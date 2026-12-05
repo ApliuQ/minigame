@@ -153,6 +153,30 @@ test("Star Merge: seeded drag play produces a real overflow result, screenshots 
   }, true);
 });
 
+test("Star Merge: dragging to the HUD cancels the drop and returning to the bay restores aim", async () => {
+  await inBrowser(async (page) => {
+    await tap(page, 195, 419); await page.clock.runFor(60);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = async (type, x, y) => cdp.send("Input.dispatchTouchEvent", {
+      type, touchPoints: type === "touchEnd" ? [] : [await point(page, x, y)],
+    });
+    const message = page.locator("#announcement");
+    await touch("touchStart", 180, 230);
+    await touch("touchMove", 238, 53);
+    await page.clock.runFor(50);
+    assert.match(await message.textContent(), /松手取消/);
+    await shot(page, "cancel-drop");
+    await touch("touchEnd");
+    assert.match(await message.textContent(), /已取消投放/);
+    await touch("touchStart", 180, 230);
+    await touch("touchMove", 238, 53);
+    await touch("touchMove", 190, 240);
+    await touch("touchEnd");
+    assert.match(await message.textContent(), /已投放/);
+    await cdp.detach();
+  }, true);
+});
+
 test("Star Merge: cancel or use removal, replenish from a mock ad, shake and visibility-pause", { timeout: 25_000 }, async () => {
   await inBrowser(async (page) => {
     const tapAndRun = async (x, y, ms = 40) => {

@@ -8,7 +8,7 @@ import S from "../games/sky-stack/core.js";
 const url=new URL("../games/sky-stack/index.html",import.meta.url).href;
 const shots=process.env.SKY_STACK_SCREENSHOTS,key="pocket-arcade:sky-stack:v1";
 
-test("Sky Stack: touch trims and builds into orbit, revives once, buys a skin and saves both scores",{ timeout:60000 },async(t)=>{
+test("Sky Stack: touch builds into orbit and to the daily round platforms",{ timeout:110000 },async(t)=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
     const page=await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
@@ -96,13 +96,16 @@ test("Sky Stack: touch trims and builds into orbit, revives once, buys a skin an
     await tap(195,585);
     assert.equal((await snap()).mode,"daily");
     assert.equal((await snap()).block,"mint");
-    await land();
+    for (let i=0;i<52;i++) await land();
+    assert.ok((await snap()).blocks.at(-1).poly.length>4);
+    await shot("daily-round");
+    const dailyCoins=(await snap()).coins;
     const day=(await snap()).date;
     await page.reload(); await page.clock.runFor(75);
     assert.equal(await screen(),"home");
     const data=await page.evaluate((k)=>JSON.parse(localStorage.getItem(k)),key);
-    assert.equal(data.best,77); assert.equal(data.daily[day],1);
-    assert.equal(data.block,"mint"); assert.equal(data.coins,coins-9);
+    assert.equal(data.best,77); assert.equal(data.daily[day],52);
+    assert.equal(data.block,"mint"); assert.equal(data.coins,coins-9+dailyCoins);
     await tap(195,697); await page.waitForURL(new URL("../../index.html",url).href);
     assert.deepEqual(errors,[]);
     t.diagnostic(`touch play reached 77 floors with ${perfect} Perfect and ${coins} coins before the one-time revive`);

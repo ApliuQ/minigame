@@ -366,7 +366,7 @@
   function showGame(now) {
     const { board, tray, reserve } = session;
     A.text(ctx, "喵铺三消  /  CAT TILE", 24, 37, { color: rust, size: 11, weight: 800 });
-    A.text(ctx, stageName(board), 23, 74, { size: 31, weight: 900, font: serif });
+    A.text(ctx, stageName(board), 23, 74, { size: 31, weight: 900, font: serif, maxWidth: 233 });
     button("pause", 268, 39, 44, 43, "", () => setDialog("pause"), { radius: 12 });
     A.box(ctx, 284, 51, 4, 19, 2, rust);
     A.box(ctx, 292, 51, 4, 19, 2, rust);
@@ -402,6 +402,7 @@
     }
 
     A.text(ctx, "收集槽", 26, 575, { size: 13, weight: 800 });
+    if (tray.length >= 5) A.text(ctx, "危险 · 优先凑齐三张", 107, 575, { size: 12, color: rust, weight: 800 });
     A.text(ctx, `${tray.length} / 7`, 364, 575, { align: "right", size: 13,
       color: tray.length >= 5 ? rust : muted, weight: 800 });
     for (let i = 0; i < C.CAPACITY; i++) {

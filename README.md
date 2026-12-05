@@ -31,6 +31,8 @@
 | --- | --- |
 | <img src="docs/screenshots/cat-tile-stacked.png" width="260" alt="第 3 关进行中，压暗的牌被挡住，槽里已有两张同款瓷牌"> | <img src="docs/screenshots/cat-tile-result.png" width="260" alt="第 3 关清空全部瓷牌后获得三星结算"> |
 
+收集槽占用 5 格时会显示[危险提示](docs/screenshots/cat-tile-endless-danger.png)。
+
 ### 星球合成
 
 横向拖动瞄准，松手投放；也可以直接点舱内的位置。两颗同种天体相撞自动升级，连续合成提高倍率。从陨石到黑洞有 11 种手绘天体，合成过的天体会解锁图鉴。舱内天体持续两秒越过警戒线就结算。消除一颗和摇晃舱室可各补给一次模拟广告；最高分保存在本机，分享为离线占位。
@@ -39,6 +41,8 @@
 | --- | --- |
 | <img src="docs/screenshots/star-merge-flight.png" width="260" alt="采集舱中完成地球合成，显示瞄准线、下一颗月球以及两连冲击波"> | <img src="docs/screenshots/star-merge-result.png" width="260" alt="天体越过警戒线超时，结算显示 421 分和再玩、分享入口"> |
 
+瞄准时拖出舱体会显示[松手取消](docs/screenshots/star-merge-cancel-drop.png)；拖回舱内仍可投放。
+
 ### 萌兵割草
 
 拖动浮动摇杆走位，武器自动攻击。捡经验宝石升级，每次从三项中选一项；五把武器都能升到 5 级，与对应的 2 级被动搭配即可进化。躲开冲角和铃巫的攻击，捡宝箱、血瓶和磁铁补给。第 5 分钟苔冠王登场，击败它并撑满五分钟才算胜利。结算金币可强化攻击、生命或拾取范围，还能解锁三位初始武器不同的队友；最佳时间保存在本机。
@@ -46,6 +50,8 @@
 | 实测：用摇杆走位 | 实测：升级三选一 | 实测：巡林结算 |
 | --- | --- | --- |
 | <img src="docs/screenshots/tiny-survivor-field.png" width="200" alt="拖动浮动摇杆，小鸡斥候在草甸上移动"> | <img src="docs/screenshots/tiny-survivor-upgrade.png" width="200" alt="拾取经验升级后，从三项守林秘籍中选择一项"> | <img src="docs/screenshots/tiny-survivor-result.png" width="200" alt="巡林结算，显示存活时间、击破数和金币"> |
+
+新手静止受伤时会[突出摇杆](docs/screenshots/tiny-survivor-first-hurt.png)；结算的「回营地强化」直接打开强化面板。
 
 性能验收用 Playwright 的桌面 Chromium 移动视口（390×844，DPR 2）连续采样 5 秒：至少 324 名同屏敌人，帧间隔 p95 ≤ 20 ms。验收环境为 Windows Server 2022、Chromium 156、NVIDIA Tesla T4（GRID 596.86 / WDDM，Canvas 2D 和光栅化已启用硬件加速）。游戏场景在逻辑分辨率下批量绘制缓存精灵，再合成到高 DPI 画布，界面文字保持原分辨率。另有 300 秒固定步长模拟，持续验证 320+ 敌人及对象池复用。未在手机真机或微信／小红书原生包上验证。
 
@@ -57,7 +63,7 @@
 | --- | --- |
 | <img src="docs/screenshots/screw-jam-workshop.png" width="260" alt="第三工单中叠板只剩一颗螺丝，板子绕它摆动，下面露出其它彩钉"> | <img src="docs/screenshots/screw-jam-result.png" width="260" alt="第三工单结算显示三颗星与庆祝彩带"> |
 
-Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；未验证手机真机或微信／小红书原生包。
+Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；另验证了[连续点按排队](docs/screenshots/screw-jam-queued.png)，掉落动画结束后才重新检查并执行下一次点击。未验证手机真机或微信／小红书原生包。
 
 ### 黑洞大胃王
 
@@ -107,7 +113,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 ### 弹珠肉鸽
 
-按住底部的发射口向上拖动，沿两段反弹虚线瞄准，松手逐颗发射。拾取 `+1` 光环能增加后续回合的弹珠数。弹珠回到底部后，砖阵下降一格；砖阵触底结算。可以切换 1×／2×／4×，或提前一键收回（未发出的弹珠也会取消）。砖块碰撞使用连续扫掠检测。
+从底部发射区任意横向位置向上拖动，沿两段反弹虚线瞄准，松手逐颗发射。拾取 `+1` 光环能增加后续回合的弹珠数。弹珠回到底部后，砖阵下降一格；最靠下的危险区域会提前亮红，砖阵触底结算。可以切换 1×／2×／4×，或提前一键收回（未发出的弹珠也会取消）。砖块碰撞使用连续扫掠检测。
 
 每五回合从三件遗物中选一件，12 种效果可叠级组合。砖阵包含炸弹、护盾、移动、治疗和钻石金币砖；每 25 回合出现能治疗邻砖、回血和召唤护盾砖的 Boss。击碎砖块赚金币，买纯外观涂装或扩充起始遗物池；金币、装备及最高回合保存在本机。
 
@@ -115,11 +121,11 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/ball-rogue-aim.png" width="200" alt="拖动发射口，虚线预测前两段弹射轨迹"> | <img src="docs/screenshots/ball-rogue-volley.png" width="200" alt="连发弹珠碰碎钻石砖，拾取加一光环"> | <img src="docs/screenshots/ball-rogue-relic.png" width="200" alt="完成第五回合后从三件遗物中选一件"> |
 
-Playwright 使用桌面 Chromium 的移动触屏视口和加速虚拟时钟。本机另用固定种子的弹道搜索通过第 25 回合 Boss，未在手机真机或微信／小红书原生宿主验证。
+Playwright 使用桌面 Chromium 的移动触屏视口和加速虚拟时钟，按弹道搜索给出的方向逐回合触屏发射，通过[第 25 回合 Boss](docs/screenshots/ball-rogue-boss.png)。未在手机真机或微信／小红书原生宿主验证。
 
 ### 云端叠叠高
 
-方块沿两个方向交替滑过等距塔顶。对齐时点屏幕；超出的部分会被切掉、翻滚坠落，整块落空即结算。Perfect 有光圈、回弹和递升音阶；连续三个 Perfect 恢复少许宽度。盖住浮币的投影可收集金币。
+方块沿两个方向交替滑过等距塔顶。跟随塔顶的落点轮廓，在轮廓变金时点屏幕可拿到 Perfect；超出的部分会被切掉、翻滚坠落，整块落空即结算。Perfect 有光圈、回弹和递升音阶；连续三个 Perfect 恢复少许宽度。盖住浮币的投影可收集金币。
 
 每 25 层改变节奏和主题，出现窄梁、圆柱、风偏和更快的滑块；相机跟随塔顶，白日逐渐转为黄昏、星空和太空。无尽和本地日期种子的每日挑战分开记最高层数。金币可解锁积木材质和天空主题；每局可通过一次离线模拟广告复活。
 
@@ -127,11 +133,11 @@ Playwright 使用桌面 Chromium 的移动触屏视口和加速虚拟时钟。�
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/sky-stack-cut.png" width="177" alt="第一层切片翻滚掉落"> | <img src="docs/screenshots/sky-stack-perfect.png" width="177" alt="第六层 Perfect 光圈与金币反馈"> | <img src="docs/screenshots/sky-stack-orbit.png" width="177" alt="叠到轨道段后的星空、卫星和塔楼"> | <img src="docs/screenshots/sky-stack-result.png" width="177" alt="结算显示层数纪录及模拟广告复活"> |
 
-Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟，另记录了[第 25 层进入黄昏](docs/screenshots/sky-stack-dusk.png)。未在手机真机或微信／小红书原生宿主上验证。
+Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟，另记录了[第 25 层进入黄昏](docs/screenshots/sky-stack-dusk.png)和[每日挑战第 52 层圆平台](docs/screenshots/sky-stack-daily-round.png)。未在手机真机或微信／小红书原生宿主上验证。
 
 ### 画线救狗狗
 
-从空白处画一笔，墨线遇到实物会停住；抬手后整条折线作为一个胶囊链刚体下坠、转动，能挡住会绕障的追击蜂群。防守满 10 秒即可过关，墨水用量越少星越多；被蜂刺或碰到尖刺、水、岩浆都会失败。
+从空白处画一笔，墨线遇到实物会停住，画布会提示绕开障碍、用墨耗尽或线条太短；抬手后整条折线作为一个胶囊链刚体下坠、转动，能挡住会绕障的追击蜂群。防守满 10 秒即可过关，墨水用量越少星越多；被蜂刺或碰到尖刺、水、岩浆都会失败。
 
 30 关有护棚、平台和窄口等布局，逐步加入斜坡、弹簧、可推动木箱、跷跷板、爆桶、传送门和风扇。模拟广告只显示参考轮廓，不自动画线。各关最高星级与音效开关保存在本机。每关参考折线与玩家共用画线和物理逻辑，测试回放完整十秒。
 
@@ -139,23 +145,23 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟，另记�
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/save-doge-draw.png" width="177" alt="沿提示画一笔，墨水条随画线扣减"> | <img src="docs/screenshots/save-doge-swarm.png" width="177" alt="墨线落地后支撑成棚，蜜蜂被挡在外面"> | <img src="docs/screenshots/save-doge-result.png" width="177" alt="撑满十秒，狗狗吐舌并结算三星"> | <img src="docs/screenshots/save-doge-lost.png" width="177" alt="蜂群突破后显示哭脸和失败原因"> |
 
-Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，未在手机真机或微信／小红书原生宿主上验证。
+Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，记录了第 30 关的[蜂群围攻](docs/screenshots/save-doge-late-swarm.png)与[三星结算](docs/screenshots/save-doge-late-win.png)。未在手机真机或微信／小红书原生宿主上验证。
 
 ### 贪吃蛇大作战
 
 拖动浮动摇杆转向；按住右侧按钮或把摇杆推到外圈保持片刻即可冲刺。吃光点会变长变粗；冲刺消耗长度并在尾后留下能量。别让头撞上边界或其他蛇的身体，也可以绕圈封住对手的去路。出局会掉落能量，短时间连续击杀可赚额外金币。
 
-3200 × 3200 的竞技场内有 26 位具名 AI，开局以不同朝向和弯曲姿态散布，随后觅食、绕圈围猎、遇敌撤退或冲刺拦截。小地图显示位置，实时榜显示前十名；无尽模式每局可模拟广告复活一次，五分钟赛出局后自动重生，按终场长度排名。金币可换花纹和头饰，历史最高长度保存在本机。
+3200 × 3200 的竞技场内有 26 位具名 AI，开局以不同朝向和弯曲姿态散布，随后觅食、绕圈围猎、遇敌撤退或冲刺拦截。小地图显示位置，实时榜显示前十名，点榜首可[折叠为当前名次](docs/screenshots/snake-io-rank-collapsed.png)，腾出视野；无尽模式每局可模拟广告复活一次，五分钟赛出局后自动重生，按终场长度排名。金币可换花纹和头饰，历史最高长度保存在本机。
 
 | 实测：开局竞技场 | 实测：按住冲刺 | 实测：无尽结算 | 实测：头饰补给站 |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/snake-io-arena.png" width="177" alt="开局的小地图、长度榜和同屏对手"> | <img src="docs/screenshots/snake-io-boost.png" width="177" alt="触屏冲刺时的光亮尾迹和冲刺按钮"> | <img src="docs/screenshots/snake-io-result.png" width="177" alt="无尽结算中的最高长度和模拟广告复活"> | <img src="docs/screenshots/snake-io-shop.png" width="177" alt="使用金币选购头饰的补给站"> |
 
-蛇身用定长环形缓冲记录轨迹，空间哈希筛选碰撞；地图常驻至少 104,000 个能量点，只绘制视野内的分块，颜色相同的能量点批量绘入缓存。性能检查在桌面 Chromium 的 390 × 844 移动触屏视口、DPR 2 下采样，只统计开局期间至少 20 条 AI 蛇同屏的帧，验收线为帧间隔中位数 ≤18 ms、p95 ≤20 ms。未测试手机真机或微信／小红书原生宿主。
+蛇身用定长环形缓冲记录轨迹，空间哈希筛选碰撞；地图常驻至少 104,000 个能量点，只绘制视野内的分块，颜色相同的能量点批量绘入缓存。另有触屏完成的[五分钟赛结算](docs/screenshots/snake-io-timed-finish.png)。独立的性能检查在桌面 Chromium 的 390 × 844 移动触屏视口、DPR 2 下采样，只统计开局期间至少 20 条 AI 蛇同屏的帧，验收线为帧间隔中位数 ≤18 ms、p95 ≤20 ms。未测试手机真机或微信／小红书原生宿主。
 
 ### 深海钓鱼王
 
-左右拖动鱼钩，躲过下潜路上的鱼群。一碰到鱼或到达鱼线极限就开始收线；回来时改为主动勾鱼，遇到水母会掉一条。出水后，鱼和宝箱依次飞起，及时点中换金币，连续命中会叠加倍率。
+左右拖动鱼钩，躲过下潜路上的鱼群。一碰到鱼或到达鱼线极限就开始收线；回来时改为主动勾鱼，遇到水母会掉一条。出水后，鱼和宝箱依次飞起，及时点中换金币；在连击倒计时条耗尽前继续命中可叠加倍率。
 
 从近海到珊瑚礁、冰海、深渊和火山海沟，五片海域各有八种鱼，共 40 种，按深度分布，包含稀有与传说鱼。把鱼带上岸就能记入图鉴；点中后赚到的金币可升级鱼线长度、容量、下沉速度和拍击范围。每日任务按本地日期更新，离线渔船按分钟积攒金币，最多计算八小时。进度和音效设置保存在本机。
 
@@ -163,7 +169,7 @@ Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，未在�
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/deep-fishing-dive.png" width="177" alt="在有光柱的海水里操控鱼钩绕开鱼群"> | <img src="docs/screenshots/deep-fishing-air.png" width="177" alt="渔船收线后，鱼跃到空中"> | <img src="docs/screenshots/deep-fishing-coins.png" width="177" alt="点中飞鱼后金币四散"> | <img src="docs/screenshots/deep-fishing-result.png" width="177" alt="统计渔获、深度、金币和最高连击"> |
 
-Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三段操作、后台暂停、离线收益、升级和存档。未测试手机真机或微信／小红书原生宿主。
+Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三段操作、后台暂停、离线收益、升级和存档，并触屏打完火山海沟的[下潜](docs/screenshots/deep-fishing-trench-dive.png)与[结算](docs/screenshots/deep-fishing-trench-result.png)。未测试手机真机或微信／小红书原生宿主。
 
 ### 甜点消消乐
 
@@ -175,7 +181,7 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/candy-match-map.png" width="177" alt="糖霜庭院路线与已评星关卡"> | <img src="docs/screenshots/candy-match-double-jelly.png" width="177" alt="双层果冻用两层边框标记"> | <img src="docs/screenshots/candy-match-special.png" width="177" alt="条纹与包装炸弹清除三行三列"> | <img src="docs/screenshots/candy-match-party.png" width="177" alt="甜蜜狂欢将剩余步数兑换为特效"> |
 
-测试包括两个各六关的 Playwright 触屏流程、特效／道具专项以及 40 关解法回放。目标优先的模拟玩家不用道具可通关 40/40；偏爱高分、带随机性的模拟玩家每站各试 24 次，通过数为 24、19、17、19、19。此结果用于比较关卡，不代表真实玩家通过率。
+拖动时可[预览将要交换的相邻格](docs/screenshots/candy-match-drag-preview.png)，越过棋盘边缘不会扣步。测试包括前六关、七个后期关卡（含[第 40 关结算](docs/screenshots/candy-match-final-order.png)）的 Playwright 触屏流程、特效／道具专项以及 40 关解法回放。目标优先的模拟玩家不用道具可通关 40/40；偏爱高分、带随机性的模拟玩家每站各试 24 次，通过数为 24、19、17、19、19。此结果用于比较关卡，不代表真实玩家通过率。
 
 动画抽帧：[第 1 关交换](docs/screenshots/candy-match-early-swap.png) → [消除](docs/screenshots/candy-match-early-burst.png) → [掉落](docs/screenshots/candy-match-early-fall.png)；[第 31 关交换](docs/screenshots/candy-match-late-swap.png) → [消除](docs/screenshots/candy-match-late-burst.png) → [掉落](docs/screenshots/candy-match-late-fall.png)。另留有[巧克力蔓延](docs/screenshots/candy-match-spread.png)、[樱桃送达](docs/screenshots/candy-match-late-cherry.png)和[步数耗尽](docs/screenshots/candy-match-out.png)的实测图。浏览器验证使用桌面 Chromium 移动触屏视口和虚拟时钟，未测试手机真机或微信／小红书原生宿主。
 

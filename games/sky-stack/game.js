@@ -161,6 +161,11 @@
     }
     if (active) {
       const { x,z }=S.position(m);
+      const aligned=Math.hypot(x,z)<=4.8;
+      A.outline(ctx,m.form.map(([u,v])=>[u+x,v+z]),y+TALL+1,cam,aligned?"#fff2a0":dark?"#d8e5ff85":"#274f6485");
+    }
+    if (active) {
+      const { x,z }=S.position(m);
       if (x+z>=0) A.brick(ctx,m.form,y+TALL+11,A.blockColor(run.block,run.height+1),cam,{ x,z,y:breathe,scale:1 });
       if (m.coin) A.coin(ctx,...A.project(m.coin.x,y+TALL+44+breathe,m.coin.z,cam),m.t*4);
     }

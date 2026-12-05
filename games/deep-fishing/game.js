@@ -184,7 +184,15 @@
     btn("sound",317,39,44,41,data.mute?"♪×":"♪",()=>{ data.mute=!data.mute; save(); wake(); });
     const note={ down:"左右拖动躲鱼 · 碰到鱼或触底就收线",up:"左右拖动勾鱼 · 小心水母撞掉渔获",air:"点空中的鱼或宝箱 · 连续命中加倍率",result:"渔获已入图鉴" }[run.phase];
     box(22,772,346,33,10,"#163749ea","#688d93"); mid(note,788,13,mint);
-    if (run.phase==="air") { box(19,115,124,36,12,"#234956e8"); text(`本轮 ◆ ${run.loot}`,31,132,14,gold); }
+    if (run.phase==="air") {
+      box(19,115,124,36,12,"#234956e8"); text(`本轮 ◆ ${run.loot}`,31,132,14,gold);
+      const time=Math.max(0,1-(run.fly-run.lastHit)/D.CHAIN_WINDOW);
+      if (run.combo>0 && time>0) {
+        box(245,115,126,36,10,"#234956e8");
+        text(`连击 ×${run.combo}`,258,129,13,gold);
+        box(256,139,102,4,2,"#142e44"); box(256,139,102*time,4,2,gold);
+      }
+    }
   }
   function modalView() {
     btns=[]; c.fillStyle="#101e32a8"; c.fillRect(0,0,W,H);
