@@ -1,6 +1,6 @@
 (function (g) {
   "use strict";
-  const COLS=7,ROWS=9,CAP=36,REFILL=300_000,COOLDOWN=900,DAY=86_400_000;
+  const COLS=7,ROWS=9,CAP=36,REFILL=300_000,COOLDOWN=900,DAY=86_400_000,DAILY=12,CHEST=16,AID=4;
   const chains=[
     ["园艺","#648a51","种子 幼芽 香草 盆栽 菜篮 藤架 果树 温室"],
     ["烘焙","#bb794a","面粉 面团 饼干 小蛋糕 果酱派 吐司篮 千层塔 庄园蛋糕"],
@@ -36,14 +36,14 @@
     const board=Array(COLS*ROWS).fill(0);
     board[16]=board[17]=1; board[24]=board[25]=9;
     return {board,bag:[],slots:6,energy:CAP,stamp:now,coins:0,stars:0,done:0,
-      delivered:[false,false],ready:Array(6).fill(0),daily:-1,chests:0,mute:false};
+      delivered:[false,false],ready:Array(6).fill(0),daily:-1,chests:0,mute:false,aidUsed:false};
   }
   function load(raw,now) {
     const s=create(now);
     if (!raw||!Array.isArray(raw.board)||raw.board.length!==s.board.length||
         !raw.board.every((v)=>v===0||valid(v))||!range(raw.done,tasks.length)) return s;
     s.board=raw.board.slice();
-    for (const [key,max] of [["done",15],["coins",1e8],["energy",CAP],["stamp",Number.MAX_SAFE_INTEGER],["chests",5]]) {
+    for (const [key,max] of [["done",15],["coins",1e8],["energy",Number.MAX_SAFE_INTEGER],["stamp",Number.MAX_SAFE_INTEGER],["chests",5]]) {
       if (range(raw[key],max)) s[key]=raw[key];
     }
     if (range(raw.slots,12)&&raw.slots>=6) s.slots=raw.slots;
@@ -53,6 +53,7 @@
     if (Array.isArray(raw.ready)&&raw.ready.length===6) s.ready=raw.ready.map((v)=>range(v,now+COOLDOWN)?v:0);
     if (range(raw.daily,Math.floor(now/DAY))) s.daily=raw.daily;
     s.mute=raw.mute===true;
+    s.aidUsed=raw.aidUsed===true;
     return s;
   }
   function sync(s,now) {
@@ -93,6 +94,19 @@
     }
     return [];
   }
+  const canAid=(s)=>!s.aidUsed&&s.energy===0&&!hint(s).length;
+  function aid(s,now) {
+    sync(s,now);
+    if (!canAid(s)) return false;
+    s.aidUsed=true; s.energy=AID; return true;
+  }
+  function orderGap(s,n) {
+    let best=0;
+    for (const v of [...s.board,...s.bag]) {
+      if(v&&chain(v)===chain(n)&&level(v)<=level(n)) best=Math.max(best,level(v));
+    }
+    return level(n)-best;
+  }
   function stash(s,i) {
     if (!slot(i,s.board.length)||!s.board[i]||s.bag.length>=s.slots) return false;
     s.bag.push(s.board[i]); s.board[i]=0;
@@ -131,14 +145,14 @@
   function daily(s,now) {
     const day=Math.floor(now/DAY);
     if (day<=s.daily) return false;
-    sync(s,now); s.daily=day; s.energy=Math.min(CAP,s.energy+12); s.coins+=18;
+    sync(s,now); s.daily=day; s.energy+=DAILY; s.coins+=18;
     return true;
   }
   function chest(s,now) {
     if (!s.chests) return false;
-    sync(s,now); s.chests--; s.energy=Math.min(CAP,s.energy+16); s.coins+=30;
+    sync(s,now); s.chests--; s.energy+=CHEST; s.coins+=30;
     return true;
   }
-  g.MergeManor={COLS,ROWS,CAP,REFILL,COOLDOWN,DAY,chains,tasks,chain,level,item,create,load,sync,
-    generate,canMerge,move,hint,stash,take,price,sell,bagPrice,expand,deliver,repair,daily,chest};
+  g.MergeManor={COLS,ROWS,CAP,REFILL,COOLDOWN,DAY,DAILY,CHEST,AID,chains,tasks,chain,level,item,create,load,sync,
+    generate,canMerge,move,hint,canAid,aid,orderGap,stash,take,price,sell,bagPrice,expand,deliver,repair,daily,chest};
 })(globalThis);

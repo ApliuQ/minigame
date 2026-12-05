@@ -104,6 +104,15 @@
       counts:[0,0,0,0],events:[],timing:{early:0,on:0,late:0,sum:0,absolute:0},
       end:at(song,STEPS+2),status:"play"};
   }
+  function practice(song) {
+    const run=create(song,0);
+    run.practice=true; run.end=18;
+    run.notes=[[2,0],[2.5,2],[3,1],[3.5,3],[5,1,"hold",7],[6,3],
+      [8,2,"hold",9.5],[8.75,0],[11,0,"slide",1],[12,3,"slide",-1],
+      [14,0],[14,2],[15,1],[15,3],[16.5,0],[16.5,3]].map(([time,lane,kind="tap",value],step)=>
+      ({step,time,lane,kind,end:kind==="hold"?value:time,direction:kind==="slide"?value:0,status:"pending",finger:null}));
+    return run;
+  }
   const score=(run)=>Math.round(1e6*run.total/run.notes.length);
   function stats(run) {
     const {early,on,late,sum,absolute}=run.timing,n=early+on+late;
@@ -113,7 +122,7 @@
   function judge(run,n,i) {
     if(n.status==="done") return;
     n.status="done"; n.grade=i; run.counts[i]++; run.total+=weights[i];
-    if(i===3) { run.combo=0; run.hp=Math.max(0,run.hp-11); }
+    if(i===3) { run.combo=0; if(!run.practice) run.hp=Math.max(0,run.hp-11); }
     else {
       run.combo++; run.best=Math.max(run.best,run.combo);
       run.hp=Math.min(100,run.hp+(i===0?2:1));
@@ -188,6 +197,6 @@
     return Math.round(Math.max(-180,Math.min(180,median*1000)));
   }
   const recommendation=(day,count=songs.length)=>((day%count)+count)%count;
-  g.BeatCat={INTRO,STEPS,WINDOWS,names,songs,beat,at,sectionAt,sequence,chart,verify,gradeFor,create,
+  g.BeatCat={INTRO,STEPS,WINDOWS,names,songs,beat,at,sectionAt,sequence,chart,verify,gradeFor,create,practice,
     judgment,score,stats,advance,press,regrip,slide,release,interrupt,calibration,recommendation};
 })(globalThis);

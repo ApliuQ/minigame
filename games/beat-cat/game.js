@@ -18,6 +18,7 @@
     }),
     offset:Number.isInteger(raw?.offset)?Math.max(-180,Math.min(180,raw.offset)):0,
     mute:raw?.mute===true,
+    hardSeen:raw?.hardSeen===true,
   };
   let screen="home",selected=0,difficulty=0,buttons=[],frame=null,pressing=null,ctxAudio,synth,busy=false;
   let run=null,start=0,position=0,resumeEnd=0,flash=[],verdict=null,cal=null,report=null,note="",until=0;
@@ -60,11 +61,19 @@
     } catch { say("音频未启动 · 请检查浏览器声音设置再试"); }
     finally { busy=false; }
   }
-  function begin() {
+  function begin(practice=false) {
+    if(!practice&&difficulty===2&&!s.hardSeen) return go("hard-intro");
     withAudio(()=>{
-      run=B.create(song(),difficulty); report=null; verdict=null; flash=[]; until=0; dance=0; milestone=null;
-      start=synth.play(song(),0); go("play"); sr.textContent=`${song().name} · 准备`;
+      run=practice?B.practice(song()):B.create(song(),difficulty); report=null; verdict=null; flash=[]; until=0; dance=0; milestone=null;
+      start=startAudio(0); go("play"); sr.textContent=practice?"手势练习 · 准备":`${song().name} · 准备`;
     });
+  }
+  function startAudio(position) {
+    if(!run.practice) return synth.play(song(),position);
+    const origin=ctxAudio.currentTime+.075-position;
+    synth.metronome(Array.from({length:35},(_,i)=>1.5+i*.5).filter((t)=>t>=position)
+      .map((t)=>origin+t+s.offset/1000));
+    return origin;
   }
   function leave() { synth?.stop(); run=null; cal=null; go("home"); }
   function pause() {
@@ -80,6 +89,7 @@
     });
   }
   function settle() {
+    if(run.practice) { synth.stop(); go("practice-result"); return; }
     const score=B.score(run),grade=B.gradeFor(score/1e6);
     const full=run.status==="finished"&&run.best===run.notes.length;
     const old=best();
@@ -141,21 +151,37 @@
     });
     tiers.forEach((label,i)=>button(`tier${i}`,20+i*118,508,113,43,label,()=>{ difficulty=i; paint(); },
       i===difficulty?"#846087":"#392c52"));
-    mid(best()?`最佳 ${displayScore(best().score)} · ${best().grade}${best().full?" · 全连":""}`:
-      "点拍 ◆ 长按 ▰ 滑动 ⇆",586,14,muted);
+    if(best()) text(`最佳 ${displayScore(best().score)} · ${best().grade}${best().full?" · 全连":""}`,20,583,13,muted);
+    else text("点拍 ◆ 长按 ▰ 滑动 ⇆",20,583,13,muted);
+    button("practice",251,565,119,34,"手势练习",()=>begin(true));
     button("calibration",20,614,350,39,`同步校准 · ${offsetLabel()}`,()=>{ cal=null; go("calibrate"); });
     button("start",20,661,350,50,"开始演奏",begin,song().color,"#291e3d",20);
     button("lobby",100,744,190,39,"返回游戏大厅",()=>{ location.href="../../index.html"; });
   }
+  function practiceMenu() {
+    const complete=screen==="practice-result";
+    mid(complete?"练习完成":"狂热谱面 · 两指准备",216,29);
+    mid(complete?`命中 ${run.notes.length-run.counts[3]} / ${run.notes.length} · 漏拍不掉血`:"18 秒练习，不掉血、不计正式成绩",271,15,muted);
+    mid("点拍 · 长按接拍 · 左右滑 · 双指同拍",311,15,muted);
+    button("practice",39,380,312,49,complete?"再练一次":"先练习",()=>{
+      if(!complete) { s.hardSeen=true; save(); }
+      begin(true);
+    },cyan,"#291e3d",18);
+    button("continue",39,450,312,49,complete?"返回选曲":"跳过练习 · 开始演奏",()=>{
+      if(complete) return leave();
+      s.hardSeen=true; save(); begin();
+    });
+  }
   function hud(t) {
-    text(`${song().name}  /  ${tiers[difficulty]}`,21,31,14,cream,"left",800,290);
+    text(run.practice?"手势练习  /  不掉血":`${song().name}  /  ${tiers[difficulty]}`,21,31,14,cream,"left",800,290);
     text(displayScore(B.score(run)),20,68,32);
     const width=242;
     box(20,103,width,10,5,"#4d375c");
     if(run.hp) box(20,103,width*run.hp/100,10,5,run.hp<28?pink:cyan);
     text(`HP ${run.hp}`,274,108,10,muted);
     const section=B.sectionAt(Math.floor((t-B.INTRO)/(4*B.beat(song()))));
-    text(section.name,21,128,11,song().color);
+    const hint=t<4?"点拍":t<10?"接拍":t<13?"滑动":"双押";
+    text(run.practice?hint:section.name,21,128,11,song().color);
     box(83,125,213,5,2,"#4d375c");
     if(t>0) box(83,125,213*Math.min(1,t/run.end),5,2,song().color);
     button("pause",323,42,46,44,"Ⅱ",pause,"#44335f",cream,20);
@@ -314,7 +340,7 @@
   }
   function update(now) {
     if(screen==="resume"&&ctxAudio.currentTime>=resumeEnd) {
-      start=synth.play(song(),position); go("play",true);
+      start=startAudio(position); go("play",true);
     }
     if(screen==="calibrate"&&cal&&!cal.done&&ctxAudio.currentTime>cal.times.at(-1)+.3) finishCalibration();
     if(screen!=="play") return;
@@ -338,6 +364,7 @@
     if(screen==="home") mainMenu();
     else if(screen==="calibrate") calibrationPage();
     else if(screen==="result") result();
+    else if(screen==="hard-intro"||screen==="practice-result") practiceMenu();
     else { field(t,now); if(screen!=="play") pauseMenu(); }
     if(noticeActive(now)) {
       box(18,790,354,25,9,"#514166");
@@ -412,6 +439,7 @@
       pause();
     } else paint();
   });
-  window.addEventListener("pagehide",()=>synth?.stop());
+  window.addEventListener("blur",pause);
+  window.addEventListener("pagehide",()=>{ pause(); synth?.stop(); });
   paint();
 })();

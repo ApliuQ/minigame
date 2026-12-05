@@ -47,6 +47,30 @@ test("Merge Manor: cooldown, offline energy, rewards and full-board recovery do 
   assert.equal(M.chest(loaded,M.DAY),false);
 });
 
+test("Merge Manor: reward overflow survives reload and emergency aid cannot be repeated",()=>{
+  const s=M.create(0);
+  s.chests=1;
+  assert.ok(M.daily(s,0));
+  assert.ok(M.chest(s,0));
+  assert.equal(s.energy,M.CAP+M.DAILY+M.CHEST);
+  const loaded=M.load(s,2*M.REFILL);
+  M.sync(loaded,2*M.REFILL);
+  assert.equal(loaded.energy,s.energy);
+  assert.ok(M.generate(loaded,0,2*M.REFILL).value);
+  assert.equal(loaded.energy,s.energy-1);
+  loaded.energy=0;
+  assert.equal(M.aid(loaded,2*M.REFILL),false);
+  loaded.board.fill(0);
+  loaded.board[0]=33;
+  loaded.bag=[36];
+  assert.equal(M.orderGap(loaded,39),3);
+  assert.equal(M.orderGap(loaded,39+8),7);
+  assert.ok(M.aid(loaded,2*M.REFILL));
+  assert.equal(loaded.energy,M.AID);
+  loaded.energy=0;
+  assert.equal(M.aid(M.load(loaded,2*M.REFILL),2*M.REFILL),false);
+});
+
 test("Merge Manor: actual generation, merges and orders reach all 15 repairs on the offline clock",(t)=>{
   const s=M.create(0);
   let now=0;

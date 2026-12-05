@@ -4,6 +4,29 @@ import "../games/beat-cat/core.js";
 
 const B=globalThis.BeatCat;
 
+test("Beat Cat practice teaches all gestures without health loss or a shortened session",()=>{
+  const missed=B.practice(B.songs[0]);
+  B.advance(missed,17);
+  assert.equal(missed.hp,100);
+  assert.equal(missed.status,"play");
+  assert.equal(missed.counts[3],missed.notes.length);
+  B.advance(missed,18);
+  assert.equal(missed.status,"finished");
+  const run=B.practice(B.songs[0]);
+  for(const n of run.notes) {
+    const id=n.step+1;
+    assert.equal(B.press(run,n.lane,n.time,id),n);
+    if(n.kind==="slide") B.slide(run,id,n.direction,n.time+.04);
+    if(n.kind==="hold") {
+      B.interrupt(run);
+      assert.equal(B.regrip(run,n.lane,id),n);
+    }
+  }
+  B.advance(run,18);
+  assert.ok(run.notes.some((n,i)=>run.notes[i+1]?.time===n.time));
+  assert.equal(run.counts[0],run.notes.length);
+});
+
 test("Beat Cat: all 24 charts share their melody clock and obey hand occupancy",(t)=>{
   assert.equal(B.songs.length,8);
   assert.equal(new Set(B.songs.map((s)=>s.rhythm)).size,8);

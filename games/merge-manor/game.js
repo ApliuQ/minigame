@@ -125,8 +125,11 @@
       }
       const n=task.items[i],ready=s.board.includes(n)&&!s.delivered[i];
       tile(n,x+26,165,.85);
-      text(`${task.npcs[i]} · ${M.item(n)}`,x+47,145,11,ink,"left",800,120);
-      button(`order${i}`,x+49,158,114,31,s.delivered[i]?"已交付":ready?"交付  +1 ★":"尚未备齐",
+      text(`${task.npcs[i]} · ${M.item(n)}`,x+47,138,11,ink,"left",800,120);
+      const gap=M.orderGap(s,n);
+      text(`${M.chains[M.chain(n)].name} Lv.${M.level(n)}${s.delivered[i]||ready?"":gap?` · 差 ${gap} 级`:" · 在背包"}`,
+        x+47,155,10,dim,"left",700,120);
+      button(`order${i}`,x+49,168,114,28,s.delivered[i]?"已交付":ready?"交付  +1 ★":"尚未备齐",
         ()=>{ if(!s.delivered[i]) deliver(i); },{fill:ready?green:"#eee7cf",color:ready?paper:dim});
     }
     box(15,Y-3,360,C*9+6,12,"#b7c59a","#9bad7f");
@@ -149,7 +152,11 @@
     button("manor",20,666,82,31,`庄园 ${s.done}/15`,()=>go("manor"),{fill:green,color:paper,size:11});
     button("bag",109,666,82,31,`背包 ${s.bag.length}/${s.slots}`,()=>open("bag"),{size:11});
     button("sell",198,666,78,31,"出售",()=>selected>=0?askSell(selected):say("先选一格，或把物品拖到「出售」"));
-    button("hint",283,666,87,31,"合成提示",useHint);
+    const aid=M.canAid(s);
+    button("hint",283,666,87,31,aid?`领 ${M.AID} 体力`:"合成提示",()=>{
+      if(!aid) return useHint();
+      if(M.aid(s,Date.now())) { save(); say(`已领取应急补给 · +${M.AID} 体力`); }
+    },aid?{fill:gold}:{});
     M.chains.forEach(({name},i)=>{
       const x=20+i%3*118,y=706+Math.floor(i/3)*37,wait=now<s.ready[i];
       button(`gen${i}`,x,y,114,32,`${name} ${wait?"· 冷却":"· −1⚡"}`,()=>source(i,Date.now()),
@@ -160,7 +167,7 @@
       ctx.save(); ctx.globalAlpha=.94; tile(value,...snap,1.09); ctx.restore();
     }
     if(t>=noticeUntil) mid(selected>=0&&s.board[selected]?`${M.item(s.board[selected])} · Lv.${M.level(s.board[selected])}  /  拖到背包可收纳`:
-      s.done===0&&s.board[16]===1&&s.board[17]===1?"先把两颗种子拖到一起，给奶奶合成幼芽":"拖动同类同级物品合成 · 下方生成器补货",800,12,dim);
+      aid?"无可合成物 · 领取一次应急补给":s.done===0&&s.board[16]===1&&s.board[17]===1?"先把两颗种子拖到一起，给奶奶合成幼芽":"拖动同类同级物品合成 · 下方生成器补货",800,12,dim);
   }
   function manor(now,t) {
     const task=M.tasks[s.done],story=restoration?.task??M.tasks[s.done-1];
@@ -168,19 +175,20 @@
     const progress=restoration&&!reduced.matches?Math.min(1,(t-restoration.at)/820):1;
     A.garden(ctx,s.done,progress);
     box(18,597,354,93,13,paper,"#cabe99");
-    mid(restoration&&t-restoration.at<5000?`已修复 · ${story.name}`:task?`下一处 · ${task.name}`:"庄园焕新完成",617,18);
-    mid(story?`「${story.line}」`:"奶奶：先看看邮箱里那两张订单。",649,13,dim,700,326);
-    mid(task?`修复需要 2 ★ · 已有 ${s.stars} ★`:"谢谢你，让旧庄园有了新的故事。",672,11,dim);
+    mid(task?`下一处 · ${task.name}`:"庄园焕新完成",611,17);
+    mid(task?`目标：${task.items.map(M.item).join("、")} · ${s.stars}/2 ★`:"谢谢你，让旧庄园有了新的故事。",634,11,dim);
+    mid(story?`最近修复 · ${story.name}`:"奶奶：先看看邮箱里那两张订单。",655,11,ink);
+    if(story) mid(`「${story.line}」`,675,12,dim,700,326);
     if(task) button("repair",19,701,173,36,"修复下一处",repair,{fill:s.stars===2?green:paper,color:s.stars===2?paper:dim});
     button("board",198,701,173,36,"返回工作台",()=>go("board"));
     const avail=s.daily<Math.floor(now/M.DAY);
-    button("daily",19,746,173,36,avail?"每日包裹  +12⚡":"每日包裹已领取",()=>{
+    button("daily",19,746,173,36,avail?`每日包裹  +${M.DAILY}⚡`:"每日包裹已领取",()=>{
       if(!M.daily(s,Date.now())) return say("今天的包裹已经领取");
-      save(); sound([520,680]); say("收到每日包裹 · 最多 12 体力 + 18 金币");
+      save(); sound([520,680]); say(`收到每日包裹 · +${M.DAILY} 体力 +18 金币`);
     });
-    button("chest",198,746,173,36,s.chests?`打开修复宝箱 ×${s.chests}`:"宝箱 · 每修 3 处掉落",()=>{
+    button("chest",198,746,173,36,s.chests?`宝箱 ×${s.chests} · +${M.CHEST}⚡`:"宝箱 · 每修 3 处掉落",()=>{
       if(!M.chest(s,Date.now())) return say("每修复三处庄园景观，邮差会送来宝箱");
-      save(); sound([520,680,810]); say("打开宝箱 · 最多 16 体力 + 30 金币");
+      save(); sound([520,680,810]); say(`打开宝箱 · +${M.CHEST} 体力 +30 金币`);
     });
   }
   function overlay() {

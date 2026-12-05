@@ -173,20 +173,39 @@
     const alpha=Math.max(.30,1-Math.max(0,d-14)/151);
     c.globalAlpha=alpha;
     if(e.kind==="train") {
-      const h=ROOF,faceL=P(near,-.42),faceR=P(near,.42),topL=P(near,-.42,h),topR=P(near,.42,h);
-      const backL=P(far,-.42,h),backR=P(far,.42,h),baseL=P(far,-.42),baseR=P(far,.42);
-      const left=topL.x+topR.x>390;
-      poly(c,left?[[topL.x,topL.y],[backL.x,backL.y],[baseL.x,baseL.y],[faceL.x,faceL.y]]:
-        [[topR.x,topR.y],[backR.x,backR.y],[baseR.x,baseR.y],[faceR.x,faceR.y]],"#28657e");
-      poly(c,[[topL.x,topL.y],[backL.x,backL.y],[backR.x,backR.y],[topR.x,topR.y]],"#85d5ce");
-      flat(c,P(near,-.29,h+.014),P(far,-.29,h+.014),"#cbf4cb",Math.max(.7,2*faceL.p));
-      flat(c,P(near,.29,h+.014),P(far,.29,h+.014),"#419caa",Math.max(.7,2*faceL.p));
-      box(c,faceL.x,topL.y,faceR.x-faceL.x,faceL.y-topL.y,Math.max(1,6*faceL.p),"#478b9e","#a5dfd6");
+      const h=ROOF,faceL=P(near,-.42),faceR=P(near,.42),topL=P(near,-.42,h-.12),topR=P(near,.42,h-.12);
+      const side=topL.x+topR.x>390?-.42:.42;
+      const panel=(a,b,l,h1,h2,color)=>poly(c,[
+        P(a,l,h1),P(b,l,h1),P(b,l,h2),P(a,l,h2)
+      ].map(({x,y})=>[x,y]),color);
+      const roof=(l,r,h1,h2,color)=>poly(c,[
+        P(near,l,h1),P(far,l,h1),P(far,r,h2),P(near,r,h2)
+      ].map(({x,y})=>[x,y]),color);
+      panel(near,far,side,0,h-.12,side<0?"#3c7991":"#255570");
+      panel(near,far,side,.14,.22,"#6db6ba");
+      for(let z=d+.95;z+.2<far-.4;z+=2.05) {
+        const a=Math.max(near,z),b=Math.min(z+1.35,far-.45);
+        if(b<=a) continue;
+        panel(a,b,side,.43,.76,"#203952");
+        panel(a,b,side,.69,.74,"#7db2c3");
+      }
+      roof(-.42,-.30,h-.12,h,"#a9e3d4");
+      roof(-.30,.30,h,h,"#77c7c4");
+      roof(.30,.42,h,h-.12,"#4f94a4");
+      flat(c,P(near,-.24,h+.012),P(far,-.24,h+.012),"#ceeccc",Math.max(.58,1.7*faceL.p));
+      for(let z=d+2;z<far-1;z+=3.2) {
+        if(z<near) continue;
+        flat(c,P(z,-.27,h+.018),P(z,.27,h+.018),"#64aaad",1.6*P(z,0).p);
+      }
+      box(c,faceL.x,topL.y,faceR.x-faceL.x,faceL.y-topL.y,Math.max(.55,3.2*faceL.p),"#427c94","#8abec3");
       const p=faceL.p;
-      box(c,faceL.x+13*p,topL.y+11*p,55*p,28*p,4*p,"#314967");
-      flat(c,P(near,-.3,.22),P(near,.30,.22),"#f1c78b",2*p);
+      const cab=P(near,0,.65);
+      box(c,cab.x-28*p,cab.y-12*p,56*p,26*p,4*p,"#243c58");
+      flat(c,P(near,0,.79),P(near,0,.5),"#6398af",1.6*p);
+      flat(c,P(near,-.25,.74),P(near,-.045,.74),"#88bbca",1.8*p);
+      flat(c,P(near,-.39,.27),P(near,.39,.27),"#e1b375",3.5*p);
       for(const side of [-.29,.29]) { const q=P(near,side,.16); oval(c,q.x,q.y,3.3*p,3*p,"#fff0ae"); }
-      if(d<30&&d>=-.1) label(c,"↑",P(near,0,.42).x,P(near,0,.42).y,Math.max(7,14*p),cream,950);
+      if(d<30&&d>=-.1) label(c,"↑",P(near,0,.40).x,P(near,0,.40).y,Math.max(7,14*p),cream,950);
     } else {
       const hurdle=e.kind==="hurdle",height=hurdle?.62:1.36,bar=hurdle?"#ffc66f":"#ff9bb0";
       const a=P(near,-.41,height),b=P(near,.41,height),p=a.p;

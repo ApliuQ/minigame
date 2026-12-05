@@ -48,6 +48,22 @@ async function visit(check,fixture) {
   } finally { await browser.close(); }
 }
 
+test("Merge Manor: emergency supply and reward overflow survive the touch UI",{timeout:25_000},async()=>{
+  await visit(async({tap,state,notice,shot})=>{
+    await shot("order-guide");
+    await tap(326,681);
+    assert.match(await notice(),/应急补给/);
+    assert.equal((await state()).energy,M.AID);
+    await tap(62,681);
+    await shot("repair-guide");
+    await tap(102,763);
+    assert.match(await notice(),/\+12 体力/);
+    await tap(277,763);
+    assert.match(await notice(),/\+16 体力/);
+    assert.equal((await state()).energy,M.AID+M.DAILY+M.CHEST);
+  },{...M.create(at),done:13,energy:0,board:Array(63).fill(0),chests:1});
+});
+
 test("Merge Manor round 1: touch merge, deliver, restore, organize, and reload from a fresh start",{timeout:45_000},async()=>{
   await visit(async({page,cv,tap,drag,touch,state,notice,shot})=>{
     await tap(327,681);
