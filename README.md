@@ -10,8 +10,9 @@
 | 星球合成 | 驾驶星际采集船，从小小陨石一路合成到黑洞。 | [游戏入口](games/star-merge/index.html) |
 | 萌兵割草 | 一指领着萌兵走位，搭配自动武器守住五分钟草甸。 | [游戏入口](games/tiny-survivor/index.html) |
 | 拧螺丝大作战 | 拆掉层层木板和亚克力板，把彩钉装进同色三格盒。 | [游戏入口](games/screw-jam/index.html) |
+| 黑洞大胃王 | 拖着黑洞吃遍街区，或和四位对手比谁吃得最大。 | [游戏入口](games/hole-city/index.html) |
 
-克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。在线访问可用同一静态目录：仓库启用 GitHub Pages 后，从 Pages 站点首页进入大厅，或打开站点下的 `games/cat-tile/`、`games/star-merge/`、`games/tiny-survivor/`、`games/screw-jam/`。当前不依赖已部署站点。
+克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
 ### 喵铺三消
 
@@ -49,11 +50,21 @@
 
 Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；未验证手机真机或微信／小红书原生包。
 
+### 黑洞大胃王
+
+按住街区拖动浮动摇杆，先吞比洞口小的路锥、行人和消防栓，再长大吞汽车、货车和房子。太大的活动物会被推开，树木和房屋会挡路。吞入的物件会倾斜、下坠缩小；连吞有飘字，吃大件会短暂屏震。120 秒街区对战有四个离线 AI：大洞会追吞小洞，时间到按洞的大小排行，出局后可观战。经典模式有市区、公园、海滩、夜市、农场等十张种子地图，限时吃掉指定品类的目标比例。金币可在商店解锁纯外观皮肤，金币、皮肤、最高经验与关卡通关记录保存在当前浏览器。
+
+| 实测：晴空市区经典模式 | 实测：经典目标达成 | 实测：两分钟对战排行 |
+| --- | --- | --- |
+| <img src="docs/screenshots/hole-city-classic.png" width="200" alt="经典街区里的黑洞、城市物件、目标进度与屏幕摇杆"> | <img src="docs/screenshots/hole-city-clear.png" width="200" alt="经典市区完成吞噬目标，结算显示金币奖励"> | <img src="docs/screenshots/hole-city-ranking.png" width="200" alt="街区对战两分钟结束，按洞口大小展示五名参赛者"> |
+
+在桌面 Chromium 移动视口以 Playwright 发送触屏输入，使用浏览器虚拟时钟加速测试；未验证手机真机或微信／小红书原生包。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -75,6 +86,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots` 或 `SCREW_JAM_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots` 或 `HOLE_CITY_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
