@@ -15,6 +15,7 @@
 | 喵喵奶茶铺 | 给动物街坊摇奶茶，把忙完一天的收入投入小店。 | [游戏入口](games/tea-shop/index.html) |
 | 蔬菜保卫战 | 在田埂布置蔬菜塔，别让害虫偷吃最后一篮菜。 | [游戏入口](games/veggie-defense/index.html) |
 | 弹珠肉鸽 | 计算两段反弹，用弹珠和遗物连击清砖。 | [游戏入口](games/ball-rogue/index.html) |
+| 云端叠叠高 | 踩准节奏叠积木，从云海叠到太空。 | [游戏入口](games/sky-stack/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -112,11 +113,23 @@ Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续�
 
 Playwright 使用桌面 Chromium 的移动触屏视口和加速虚拟时钟。本机另用固定种子的弹道搜索通过第 25 回合 Boss，未在手机真机或微信／小红书原生宿主验证。
 
+### 云端叠叠高
+
+方块沿两个方向交替滑过等距塔顶。对齐时点屏幕；超出的部分会被切掉、翻滚坠落，整块落空即结算。Perfect 有光圈、回弹和递升音阶；连续三个 Perfect 恢复少许宽度。盖住浮币的投影可收集金币。
+
+每 25 层改变节奏和主题，出现窄梁、圆柱、风偏和更快的滑块；相机跟随塔顶，白日逐渐转为黄昏、星空和太空。无尽和本地日期种子的每日挑战分开记最高层数。金币可解锁积木材质和天空主题；每局可通过一次离线模拟广告复活。
+
+| 实测：多余部分翻落 | 实测：Perfect 连击 | 实测：轨道段 | 实测：纪录与复活 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/sky-stack-cut.png" width="177" alt="第一层切片翻滚掉落"> | <img src="docs/screenshots/sky-stack-perfect.png" width="177" alt="第六层 Perfect 光圈与金币反馈"> | <img src="docs/screenshots/sky-stack-orbit.png" width="177" alt="叠到轨道段后的星空、卫星和塔楼"> | <img src="docs/screenshots/sky-stack-result.png" width="177" alt="结算显示层数纪录及模拟广告复活"> |
+
+Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟，另记录了[第 25 层进入黄昏](docs/screenshots/sky-stack-dusk.png)。未在手机真机或微信／小红书原生宿主上验证。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡、弹珠扫掠与 Boss，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡、弹珠扫掠与 Boss、等距积木切割与每日种子，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -138,6 +151,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots`、`VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots` 或 `BALL_ROGUE_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots`、`VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots`、`BALL_ROGUE_SCREENSHOTS=docs/screenshots` 或 `SKY_STACK_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
