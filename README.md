@@ -22,6 +22,7 @@
 | 甜点消消乐 | 交换甜点、组合特效，沿糖霜王国路线完成 40 关。 | [游戏入口](games/candy-match/index.html) |
 | 合成小庄园 | 合成订单、攒星修复庄园，把旧花园变成街坊的聚会地。 | [游戏入口](games/merge-manor/index.html) |
 | 节奏喵喵 | 跟着音乐点、按、划，把每一拍接成连击。 | [游戏入口](games/beat-cat/index.html) |
+| 停车场大逃脱 | 短滑挪位、长滑驶出，等行人先过再送全场上路。 | [游戏入口](games/car-escape/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -216,6 +217,16 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 另有[困难档双押](docs/screenshots/beat-cat-hard-chord.png)、[连击里程碑](docs/screenshots/beat-cat-hard-milestone.png)、[困难档结算](docs/screenshots/beat-cat-hard-result.png)、[八拍校准](docs/screenshots/beat-cat-calibration.png)和[继续倒数](docs/screenshots/beat-cat-resume.png)截图。
 
 设置 `BEAT_CAT_SCREENSHOTS=docs/screenshots`，运行 `node --test tests/beat-cat.browser.test.mjs` 可重拍触屏自查截图。未验证手机真机、微信或小红书原生宿主，也未以外部录音测量扬声器端到端延迟。
+
+### 停车场大逃脱
+
+沿车头或车尾方向滑动：短滑挪位，长滑驶出；撞到车或路障会弹回，不扣步。出库车停在线前，让行人和来车先过。六个街区共 42 关，由 BFS 校验可解并标记最少步数；依次加入三格卡车、单向道、地面按钮闸门、转盘和限时／限步。每局有一次吊车和两次撤回，使用后最高一星。每日挑战按本地日期轮换，主线和每日首次获得或提高星级都能赚金币，用于收集四套车队涂装。
+
+| 新手停车场 | 撞停回弹 | 道路礼让 | 第 42 关转盘 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/car-escape-lot.png" width="177" alt="新手三辆车的俯视停车场与出口方向"> | <img src="docs/screenshots/car-escape-rebound.png" width="177" alt="遇到障碍后闪出碰撞反馈并回弹"> | <img src="docs/screenshots/car-escape-yield.png" width="177" alt="汽车在停车线等待来车通过"> | <img src="docs/screenshots/car-escape-turntable.png" width="177" alt="末关汽车在闸门关闭时旋转"> |
+
+另见[首页](docs/screenshots/car-escape-home.png)、[拖动预览](docs/screenshots/car-escape-blocked-preview.png)、[首关三星](docs/screenshots/car-escape-win.png)、[闸门开启](docs/screenshots/car-escape-gate.png)、[超时](docs/screenshots/car-escape-timeout.png)、[末关三星](docs/screenshots/car-escape-final.png)和[车队展厅](docs/screenshots/car-escape-shop.png)。[设计与验收记录](games/car-escape/GDD.md)。设置 `CAR_ESCAPE_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/car-escape.browser.test.mjs` 可重拍。
 
 ## 开发
 
