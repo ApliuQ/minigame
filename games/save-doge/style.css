@@ -1,0 +1,15 @@
+:root { background: #273b38; color-scheme: light; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { min-height: 100dvh; display: grid; place-items: center; }
+canvas {
+  width: min(100vw, 100dvh * 390 / 820);
+  height: auto;
+  display: block;
+  aspect-ratio: 390 / 820;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: 0 0 64px #102821a0;
+}
+#announcement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
