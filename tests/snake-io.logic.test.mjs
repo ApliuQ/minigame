@@ -2,6 +2,18 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import S from "../games/snake-io/core.js";
 
+test("Snake IO: opening positions, bearings, and curved body samples stay varied as AI moves",()=>{
+  const r=S.create(undefined,"timed",628),bots=r.snakes.slice(1);
+  assert.ok(new Set(bots.map((s)=>Math.floor(s.a/(Math.PI/4)))).size>=7);
+  for (const s of bots) {
+    const h=S.slot(s,0),m=S.slot(s,7),t=S.slot(s,S.size(s)-1);
+    assert.ok(Math.abs((s.px[m]-s.px[h])*(s.py[t]-s.py[h])-(s.py[m]-s.py[h])*(s.px[t]-s.px[h]))>50);
+  }
+  const initial=bots.map((s)=>[s.x,s.y,s.a]);
+  for (let i=0;i<36;i++) S.step(r);
+  assert.ok(bots.filter((s,i)=>s.alive&&Math.hypot(s.x-initial[i][0],s.y-initial[i][1])>25&&Math.abs(s.a-initial[i][2])>.1).length>=12);
+});
+
 test("Snake IO: dense arena, four AI styles, growth, sprint drops, and ring wrap",()=>{
   const r=S.create(undefined,"endless",634),p=r.player;
   assert.equal(r.food.reduce((n,c)=>n+c.length,0),104000);

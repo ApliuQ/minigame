@@ -38,10 +38,14 @@
   const size=(s)=>Math.min(s.count,Math.floor(s.len/SPACE));
   const slot=(s,i)=>(s.cursor-i+CAP)&(CAP-1);
   function addPoint(s,x,y) { s.cursor=(s.cursor+1)&(CAP-1); s.px[s.cursor]=x; s.py[s.cursor]=y; s.count=Math.min(CAP,s.count+1); }
-  function setup(s,x,y,a,len) {
+  function setup(s,x,y,a,len,curve=0) {
     s.x=x; s.y=y; s.a=a; s.want=a; s.len=len; s.oldX=x; s.oldY=y; s.cursor=0; s.count=0; s.travel=0;
     s.alive=true; s.until=0; s.boost=false; s.shed=0; s.think=0; s.guard=0; s.boostWant=false;
-    for (let i=Math.floor(len/SPACE)-1;i>=0;i--) addPoint(s,x-Math.cos(a)*i*SPACE,y-Math.sin(a)*i*SPACE);
+    const n=Math.floor(len/SPACE);
+    for (let i=n-1;i>=0;i--) {
+      const d=i*SPACE,half=curve*d*.5,k=half?Math.sin(half)/half:1;
+      addPoint(s,x-Math.cos(a+half)*d*k,y-Math.sin(a+half)*d*k);
+    }
   }
   function snake(id,x,y,a,style,skin,hat,len) {
     const s={ id,name:id?NAMES[id-1]:"你",style,skin,hat,px:new Float32Array(CAP),py:new Float32Array(CAP),
@@ -71,18 +75,22 @@
     };
     for (let i=0;i<FOOD;i++) refill(r);
     r.player=snake(0,SIZE/2,SIZE/2,-Math.PI/2,0,p.skin,p.hat,BASE);
-    r.snakes.push(r.player);
+    r.snakes.push(r.player); bake(r);
     for (let i=0;i<AI;i++) {
-      const band=Math.floor(i/6),k=i%6;
-      const x=SIZE/2+(k-2.5)*82+(band%2?9:-9),y=SIZE/2+[-365,-150,109,330][band]+(k%2?14:-14);
-      const far=i>=23;
-      const bot=snake(i+1,far?320+r.random()*2200:x,far?300+r.random()*2400:y,
-        -1.57+(r.random()-.5)*.42,i%4,SKINS[(i+1)%SKINS.length].id,i%7===3?"leaf":i%11===2?"crown":"none",
-        95+Math.floor(r.random()*68));
-      bot.think=.8+i*.017;
-      r.snakes.push(bot);
+      const rand=r.random,len=95+Math.floor(rand()*68);
+      const bot=snake(i+1,0,0,0,i%4,SKINS[(i+1)%SKINS.length].id,i%7===3?"leaf":i%11===2?"crown":"none",len);
+      for (let attempt=0;;attempt++) {
+        const near=i<23 && attempt<360;
+        const x=near?SIZE/2+(rand()-.5)*475:220+rand()*(SIZE-440);
+        const y=near?SIZE/2+(rand()-.5)*900+35:220+rand()*(SIZE-440);
+        const a=rand()*Math.PI*2,curve=(rand()<.5?-1:1)*(.008+rand()*.008);
+        setup(bot,x,y,a,len,curve);
+        if (openingClear(r,bot)) break;
+      }
+      bot.think=.12+rand()*.32;
+      r.snakes.push(bot); bake(r);
     }
-    bake(r); leaderboard(r);
+    leaderboard(r);
     return r;
   }
   function bake(r) {
@@ -110,6 +118,14 @@
       }
     }
     return null;
+  }
+  function openingClear(r,s) {
+    const blocked=(x,y)=>hit(r,s,x,y,8,1) || (Math.abs(x-r.player.x)<42 && y>r.player.y-174 && y<r.player.y+35);
+    for (let i=0;i<size(s);i++) {
+      const j=slot(s,i);
+      if (blocked(s.px[j],s.py[j])) return false;
+    }
+    return [14,30,48].every((d)=>!blocked(s.x+Math.cos(s.a)*d,s.y+Math.sin(s.a)*d));
   }
   const rim=(x,y,pad)=>x<=pad||x>=SIZE-pad||y<=pad||y>=SIZE-pad;
   function eat(r,s) {

@@ -60,12 +60,13 @@ test("Snake IO: dense opening sustains 60 Hz on a desktop Chromium touch viewpor
   const browser=await launch();
   try {
     const page=await browser.newPage(mobile),cv=page.locator("canvas");
-    await page.addInitScript(()=>{ Date.now=()=>634; });
-    await page.goto(url);
     const wait=(name)=>page.locator(`canvas[data-screen="${name}"]`).waitFor();
-    await wait("home");
     const samples=[],counts=[];
-    for (let i=0;i<4;i++) {
+    for (const seed of [628,644,655,634,642]) {
+      if (page.url()==="about:blank") {
+        await page.addInitScript(()=>{ Date.now=()=>Number(new URL(location.href).searchParams.get("seed")); });
+      }
+      await page.goto(`${url}?seed=${seed}`); await wait("home");
       const rect=await cv.boundingBox();
       await page.touchscreen.tap(rect.x+rect.width*.5,rect.y+rect.height*(574/820));
       await wait("field");
@@ -74,14 +75,13 @@ test("Snake IO: dense opening sustains 60 Hz on a desktop Chromium touch viewpor
         let prev=0,n=0;
         const sample=(now)=>{
           const count=Number(c.dataset.visibleAi);
-          if (prev&&count>=20&&Number(c.dataset.food)>=100000&&n>8) { gaps.push(now-prev); crowd.push(count); }
+          if (prev&&count>=20&&Number(c.dataset.food)>=100000&&n>5) { gaps.push(now-prev); crowd.push(count); }
           prev=now;
           if (++n<63) requestAnimationFrame(sample); else resolve({ gaps,crowd });
         };
         requestAnimationFrame(sample);
       }));
       samples.push(...elapsed.gaps); counts.push(...elapsed.crowd);
-      if (i<3) { await page.reload(); await wait("home"); }
     }
     samples.sort((x,y)=>x-y);
     assert.ok(samples.length>=100,`dense frame intervals: ${samples.length}`);
