@@ -18,6 +18,7 @@
 | 云端叠叠高 | 踩准节奏叠积木，从云海叠到太空。 | [游戏入口](games/sky-stack/index.html) |
 | 画线救狗狗 | 用一笔会下坠的墨线，帮狗狗挡住十秒蜂群。 | [游戏入口](games/save-doge/index.html) |
 | 贪吃蛇大作战 | 吃光点、冲刺截击，争夺发光牧场的长度榜。 | [游戏入口](games/snake-io/index.html) |
+| 深海钓鱼王 | 下钩躲鱼，收线上钩，再点击飞鱼换金币。 | [游戏入口](games/deep-fishing/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -151,6 +152,18 @@ Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，未在�
 
 蛇身用定长环形缓冲记录轨迹，空间哈希筛选碰撞；地图常驻至少 104,000 个能量点，只绘制视野内的分块，颜色相同的能量点批量绘入缓存。性能检查在桌面 Chromium 的 390 × 844 移动触屏视口、DPR 2 下采样，只统计开局期间至少 20 条 AI 蛇同屏的帧，验收线为帧间隔中位数 ≤18 ms、p95 ≤20 ms。未测试手机真机或微信／小红书原生宿主。
 
+### 深海钓鱼王
+
+左右拖动鱼钩，躲过下潜路上的鱼群。一碰到鱼或到达鱼线极限就开始收线；回来时改为主动勾鱼，遇到水母会掉一条。出水后，鱼和宝箱依次飞起，及时点中换金币，连续命中会叠加倍率。
+
+从近海到珊瑚礁、冰海、深渊和火山海沟，五片海域各有八种鱼，共 40 种，按深度分布，包含稀有与传说鱼。把鱼带上岸就能记入图鉴；点中后赚到的金币可升级鱼线长度、容量、下沉速度和拍击范围。每日任务按本地日期更新，离线渔船按分钟积攒金币，最多计算八小时。进度和音效设置保存在本机。
+
+| 实测：潜入鱼群 | 实测：飞鱼出水 | 实测：拍击金币 | 实测：渔获入港 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/deep-fishing-dive.png" width="177" alt="在有光柱的海水里操控鱼钩绕开鱼群"> | <img src="docs/screenshots/deep-fishing-air.png" width="177" alt="渔船收线后，鱼跃到空中"> | <img src="docs/screenshots/deep-fishing-coins.png" width="177" alt="点中飞鱼后金币四散"> | <img src="docs/screenshots/deep-fishing-result.png" width="177" alt="统计渔获、深度、金币和最高连击"> |
+
+Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三段操作、后台暂停、离线收益、升级和存档。未测试手机真机或微信／小红书原生宿主。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
@@ -180,5 +193,7 @@ CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --tes
 设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots`、`VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots`、`BALL_ROGUE_SCREENSHOTS=docs/screenshots`、`SKY_STACK_SCREENSHOTS=docs/screenshots` 或 `SAVE_DOGE_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 设置 `SNAKE_IO_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/snake-io.browser.test.mjs` 可重拍《贪吃蛇大作战》实测图。
+
+设置 `DEEP_FISHING_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/deep-fishing.browser.test.mjs` 可重拍《深海钓鱼王》实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
