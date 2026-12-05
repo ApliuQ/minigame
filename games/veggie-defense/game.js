@@ -284,7 +284,10 @@
         text(S.PESTS[type].name,x+25,y+17,{ size:11 });
         text(`×${n}`,x+133,y+17,{ align:"right",color:green,size:11 });
       });
-      back(528,"返回菜园",() => show(null));
+      const air = count.has("air"), armor = count.has("armor") || count.has("boss");
+      const tip = air ? "有飞蛾：用豌豆、洋葱或蘑菇对空" : armor ? "有重甲：蘑菇可贯穿并破甲" : "新塔放在拐角，可覆盖更长一段路";
+      mid(tip,508,{ size:11,color:green });
+      back(537,"返回菜园",() => show(null));
     } else if (modal === "pause") {
       panel(222,382,"休息片刻","害虫和技能冷却都暂停了");
       primary("resume",329,"继续守园",() => show(null));
@@ -326,7 +329,11 @@
   const onField = (p) => !modal && screen === "field" && p.y>=115 && p.y<654;
   function fieldTap(p) {
     if (aiming) { cast("meteor",p.x,p.y); return; }
-    const idx=run.level.pads.findIndex((q) => Math.hypot(p.x-q.x,p.y-q.y) <= 20);
+    let idx = -1, nearest = 24;
+    for (const [i,q] of run.level.pads.entries()) {
+      const d = Math.hypot(p.x-q.x,p.y-q.y);
+      if (d <= nearest) { nearest = d; idx = i; }
+    }
     selected=idx===selected ? -1 : idx;
   }
   canvas.addEventListener("pointerdown",(e) => {

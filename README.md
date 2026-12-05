@@ -67,7 +67,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/hole-city-classic.png" width="200" alt="经典街区里的黑洞、城市物件、目标进度与屏幕摇杆"> | <img src="docs/screenshots/hole-city-clear.png" width="200" alt="经典市区完成吞噬目标，结算显示金币奖励"> | <img src="docs/screenshots/hole-city-ranking.png" width="200" alt="街区对战两分钟结束，按洞口大小展示五名参赛者"> |
 
-在桌面 Chromium 移动视口以 Playwright 发送触屏输入，使用浏览器虚拟时钟加速测试；未验证手机真机或微信／小红书原生包。
+经典街区选关卡片列出要收集的品类；入场后，实心黄点表示现在就能吞的目标，空心点表示要先长大。另见[第 10 张图：蜜桃果园](docs/screenshots/hole-city-orchard.png)与[超时结算](docs/screenshots/hole-city-orchard-timeout.png)。试玩用桌面 Chromium 移动视口、Playwright 触屏输入与虚拟时钟；未验证手机真机或微信／小红书原生包。
 
 ### 方块爆爆乐
 
@@ -79,7 +79,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/block-blast-preview.png" width="200" alt="拖起一枚邮票，落点所填满的宝石行被高亮"> | <img src="docs/screenshots/block-blast-clear.png" width="200" alt="第三次连续清线，显示碎裂粒子和 Excellent 称赞"> | <img src="docs/screenshots/block-blast-result.png" width="200" alt="收齐首关宝石后，结算显示订单完成及下一关入口"> |
 
-Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
+拖到无效落点时浮块会变灰，松手会退回原位，不扣步数。清线称赞在下一次拖动期间不会盖住棋盘。另见[第 30 关清线预览](docs/screenshots/block-blast-late-preview.png)。Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
 
 ### 喵喵奶茶铺
 
@@ -91,7 +91,7 @@ Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续�
 | --- | --- | --- |
 | <img src="docs/screenshots/tea-shop-counter.png" width="200" alt="动物顾客与奶茶小票，茶底设备正在运行"> | <img src="docs/screenshots/tea-shop-service.png" width="200" alt="拖给动物顾客后显示出餐飞币及小费"> | <img src="docs/screenshots/tea-shop-result.png" width="200" alt="营业日结束后显示星级、出餐数量和金币收入"> |
 
-在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
+成品拖到空座位时会回到出餐台并显示说明，不会扣耐心或消耗成品。另见[第 30 天菜单与空座反馈](docs/screenshots/tea-shop-late-counter.png)、[经营升级](docs/screenshots/tea-shop-upgrades.png)与[零星打烊](docs/screenshots/tea-shop-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
 
 ### 蔬菜保卫战
 
@@ -103,7 +103,7 @@ Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续�
 | --- | --- | --- |
 | <img src="docs/screenshots/veggie-defense-build.png" width="200" alt="选中空地后显示参考射程和五种蔬菜塔"> | <img src="docs/screenshots/veggie-defense-battle.png" width="200" alt="陨石落向菜园路径上的害虫"> | <img src="docs/screenshots/veggie-defense-result.png" width="200" alt="守住菜篮后的三星结算"> |
 
-在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
+靠近种植位边缘时会选中最近的种植位，波次预告会提示对空或破甲策略。另见[第 15 关出波预告](docs/screenshots/veggie-defense-late-preview.png)、[多入口实战](docs/screenshots/veggie-defense-late-field.png)与[失守结算](docs/screenshots/veggie-defense-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
 
 ### 弹珠肉鸽
 

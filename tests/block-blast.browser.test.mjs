@@ -120,3 +120,35 @@ test("Block Blast: classic touch blocks, revives once, saves high score and paus
     };
   `);
 });
+
+test("Block Blast: middle and final orders accept touch; rejected drops keep the tray and steps", { timeout:35000 }, async () => {
+  await session(async (page) => {
+    await tap(page,342,50);
+    for (const index of [14,29]) {
+      await tap(page,132,551);
+      await waitScreen(page,"levels");
+      await tap(page,74+(index%5)*60,274+Math.floor(index/5)*54);
+      await waitScreen(page,"game");
+      const level = S.adventure(index), first = level.route[0];
+      const overlapped = Array.from({ length:64 },(_,i) => [i%8,i>>3]).find(([x,y]) =>
+        !S.analyze(level.grid,first.id,x,y,1) && y <= 6);
+      assert.ok(overlapped);
+      await gesture(page,{ ...first,x:overlapped[0],y:overlapped[1] });
+      assert.match(await page.locator("#announcement").textContent(),/未放置/);
+      let photographed = false;
+      for (const m of level.route) await gesture(page,m,index === 29 && !photographed ? async () => {
+        await page.waitForFunction(() => document.querySelector("canvas").dataset.previewLines !== "");
+        if (Number(await board(page).getAttribute("data-preview-lines")) > 0) {
+          await shot(page,"late-preview"); photographed = true;
+        }
+      } : undefined);
+      if (index === 29) assert.ok(photographed);
+      await waitScreen(page,"result");
+      assert.ok((await saved(page)).cleared.includes(index));
+      await tap(page,195,549);
+      await waitScreen(page,"levels");
+      await tap(page,195,615);
+      await waitScreen(page,"home");
+    }
+  });
+});

@@ -15,7 +15,7 @@
     };
   } catch {}
   let run, screen = "home", modal, buttons = [], down, drag, effect, frame = null, audio, adTimer;
-  let playable = [];
+  let playable = [], invalidUntil = 0;
   const theme = () => A.themes[store.theme];
   const save = () => { try { localStorage.setItem(KEY,JSON.stringify(store)); } catch {} };
   const lobby = () => { location.href = "../../index.html"; };
@@ -27,7 +27,7 @@
   function refresh() { playable = run.tray.map((p) => S.available(run,p)); }
   function start(mode,index) {
     run = S.create(mode,index); refresh();
-    screen = "game"; effect = null; show(null);
+    screen = "game"; effect = null; invalidUntil = 0; show(null);
     say(mode === "classic" ? "经典模式开始" : `宝石冒险第 ${index + 1} 关`);
     sound(0);
   }
@@ -215,14 +215,17 @@
       const shape = S.SHAPES[p.id],size = Math.min(22,92/shape.w,81/shape.h);
       piece(p,x+(w-shape.w*size)/2,y+(h-shape.h*size)/2,size,!playable[i]);
     }
-    mid(run.revived ? "复活已使用" : "每局可模拟复活一次",762,{ color:t.dim,size:12 });
+    const hoveringBoard = drag && drag.p.y - LIFT >= Y && drag.p.y - LIFT < Y + C*8;
+    const hint = hoveringBoard ? drag.preview ? "松手放置" : "此处放不下 · 换一个位置"
+      : run.revived ? "复活已使用" : "每局可模拟复活一次";
+    mid(invalidUntil > performance.now() ? "未放置 · 不扣步数" : hint,762,{ color:t.dim,size:12 });
     mid("08 × 08  /  BLOCK POST",790,{ color:t.dim,size:10,face:A.mono });
   }
   function drawGhost() {
     if (!drag) return;
     const p = run.tray[drag.slot],shape = S.SHAPES[p.id];
     ctx.globalAlpha = drag.preview ? .86 : .53;
-    piece(p,drag.p.x-shape.w*C/2,drag.p.y-LIFT-shape.h*C/2,C);
+    piece(p,drag.p.x-shape.w*C/2,drag.p.y-LIFT-shape.h*C/2,C,!drag.preview);
     ctx.globalAlpha = 1;
   }
   function drawEffect(now) {
@@ -248,7 +251,7 @@
       }
       ctx.globalAlpha = 1;
     }
-    if (effect.praise) {
+    if (effect.praise && !drag) {
       const fade = Math.max(0,Math.min(1,(.87-elapsed)/.18)), y = 373-Math.min(elapsed,.25)*68;
       ctx.globalAlpha = fade;
       bx(50,y-39,290,100,21,t.board+"ed",t.gold,1.7);
@@ -349,7 +352,7 @@
     const p = point(e), b = hit(p), slot = slots.findIndex((r) => inside(p,r));
     if (!b && (modal || screen !== "game" || run.status !== "play" || !playable[slot])) return;
     down = { id:e.pointerId,hit:b?.id };
-    if (!b) { drag = { slot }; aim(p); }
+    if (!b) { invalidUntil = 0; drag = { slot }; aim(p); }
     canvas.setPointerCapture(e.pointerId); paint();
   });
   canvas.addEventListener("pointermove",(e) => {
@@ -365,6 +368,11 @@
     const dropped = drag;
     down = drag = null;
     if (dropped?.preview) place(dropped.slot,dropped.x,dropped.y);
+    else if (dropped && p.y - LIFT >= Y && p.y - LIFT < Y + C*8) {
+      invalidUntil = performance.now() + 1250;
+      say("未放置 · 不扣步数");
+      setTimeout(paint,1270);
+    }
     else if (b && b.id === pressed) b.fn();
     paint();
   });
