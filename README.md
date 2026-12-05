@@ -12,6 +12,7 @@
 | 拧螺丝大作战 | 拆掉层层木板和亚克力板，把彩钉装进同色三格盒。 | [游戏入口](games/screw-jam/index.html) |
 | 黑洞大胃王 | 拖着黑洞吃遍街区，或和四位对手比谁吃得最大。 | [游戏入口](games/hole-city/index.html) |
 | 方块爆爆乐 | 在八格棋盘上拼满行列，把彩色宝石寄出邮局。 | [游戏入口](games/block-blast/index.html) |
+| 喵喵奶茶铺 | 给动物街坊摇奶茶，把忙完一天的收入投入小店。 | [游戏入口](games/tea-shop/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -73,11 +74,23 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
 
+### 喵喵奶茶铺
+
+看动物客人的小票，依次选杯型、茶底、小料、冰或热，最后封口。设备制作需要时间；点工作台上的另一杯可让多台设备并行工作。拖动成品送餐，快速送对拿小费，连续送对有额外奖励，错单或等太久会让客人失去耐心。
+
+每个营业日 90 秒，30 天逐步解锁新茶、小料、甜点机和急客 VIP、双份单及挑剔客。按出餐数评星，一星可解锁下一天。营业收入可以买提速、扩容、装修、自动递餐机和自动封口的猫店员。晚高峰程序化伴奏加快；星级、升级、余额和音效设置保存在本机。
+
+| 实测：制作台 | 实测：出餐飞币 | 实测：打烊结算 |
+| --- | --- | --- |
+| <img src="docs/screenshots/tea-shop-counter.png" width="200" alt="动物顾客与奶茶小票，茶底设备正在运行"> | <img src="docs/screenshots/tea-shop-service.png" width="200" alt="拖给动物顾客后显示出餐飞币及小费"> | <img src="docs/screenshots/tea-shop-result.png" width="200" alt="营业日结束后显示星级、出餐数量和金币收入"> |
+
+在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶配方与经营，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -99,6 +112,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots` 或 `BLOCK_BLAST_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots` 或 `TEA_SHOP_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
