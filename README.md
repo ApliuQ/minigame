@@ -16,6 +16,7 @@
 | 蔬菜保卫战 | 在田埂布置蔬菜塔，别让害虫偷吃最后一篮菜。 | [游戏入口](games/veggie-defense/index.html) |
 | 弹珠肉鸽 | 计算两段反弹，用弹珠和遗物连击清砖。 | [游戏入口](games/ball-rogue/index.html) |
 | 云端叠叠高 | 踩准节奏叠积木，从云海叠到太空。 | [游戏入口](games/sky-stack/index.html) |
+| 画线救狗狗 | 用一笔会下坠的墨线，帮狗狗挡住十秒蜂群。 | [游戏入口](games/save-doge/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -125,11 +126,23 @@ Playwright 使用桌面 Chromium 的移动触屏视口和加速虚拟时钟。�
 
 Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟，另记录了[第 25 层进入黄昏](docs/screenshots/sky-stack-dusk.png)。未在手机真机或微信／小红书原生宿主上验证。
 
+### 画线救狗狗
+
+从空白处画一笔，墨线遇到实物会停住；抬手后整条折线作为一个胶囊链刚体下坠、转动，能挡住会绕障的追击蜂群。防守满 10 秒即可过关，墨水用量越少星越多；被蜂刺或碰到尖刺、水、岩浆都会失败。
+
+30 关有护棚、平台和窄口等布局，逐步加入斜坡、弹簧、可推动木箱、跷跷板、爆桶、传送门和风扇。模拟广告只显示参考轮廓，不自动画线。各关最高星级与音效开关保存在本机。每关参考折线与玩家共用画线和物理逻辑，测试回放完整十秒。
+
+| 实测：一笔画出防护 | 实测：蜂群撞上墨线 | 实测：三星结算 | 实测：防护失败 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/save-doge-draw.png" width="177" alt="沿提示画一笔，墨水条随画线扣减"> | <img src="docs/screenshots/save-doge-swarm.png" width="177" alt="墨线落地后支撑成棚，蜜蜂被挡在外面"> | <img src="docs/screenshots/save-doge-result.png" width="177" alt="撑满十秒，狗狗吐舌并结算三星"> | <img src="docs/screenshots/save-doge-lost.png" width="177" alt="蜂群突破后显示哭脸和失败原因"> |
+
+Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，未在手机真机或微信／小红书原生宿主上验证。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡、弹珠扫掠与 Boss、等距积木切割与每日种子，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡、弹珠扫掠与 Boss、等距叠塔、狗狗解谜参考线回放，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -151,6 +164,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots`、`VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots`、`BALL_ROGUE_SCREENSHOTS=docs/screenshots` 或 `SKY_STACK_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots`、`VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots`、`BALL_ROGUE_SCREENSHOTS=docs/screenshots`、`SKY_STACK_SCREENSHOTS=docs/screenshots` 或 `SAVE_DOGE_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
