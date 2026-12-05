@@ -8,8 +8,9 @@
 | --- | --- | --- |
 | 喵铺三消 | 在猫咪点心铺里，从成摞的手绘瓷牌中找出三张同款。 | [游戏入口](games/cat-tile/index.html) |
 | 星球合成 | 驾驶星际采集船，从小小陨石一路合成到黑洞。 | [游戏入口](games/star-merge/index.html) |
+| 萌兵割草 | 一指领着萌兵走位，搭配自动武器守住五分钟草甸。 | [游戏入口](games/tiny-survivor/index.html) |
 
-克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。在线访问可用同一静态目录：仓库启用 GitHub Pages 后，从 Pages 站点首页进入大厅，或打开站点下的 `games/cat-tile/`、`games/star-merge/`。当前不依赖已部署站点。
+克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。在线访问可用同一静态目录：仓库启用 GitHub Pages 后，从 Pages 站点首页进入大厅，或打开站点下的 `games/cat-tile/`、`games/star-merge/`、`games/tiny-survivor/`。当前不依赖已部署站点。
 
 ### 喵铺三消
 
@@ -27,11 +28,21 @@
 | --- | --- |
 | <img src="docs/screenshots/star-merge-flight.png" width="260" alt="采集舱中完成地球合成，显示瞄准线、下一颗月球以及两连冲击波"> | <img src="docs/screenshots/star-merge-result.png" width="260" alt="天体越过警戒线超时，结算显示 421 分和再玩、分享入口"> |
 
+### 萌兵割草
+
+拖动浮动摇杆走位，武器自动攻击。捡经验宝石升级，每次从三项中选一项；五把武器都能升到 5 级，与对应的 2 级被动搭配即可进化。躲开冲角和铃巫的攻击，捡宝箱、血瓶和磁铁补给。第 5 分钟苔冠王登场，击败它并撑满五分钟才算胜利。结算金币可强化攻击、生命或拾取范围，还能解锁三位初始武器不同的队友；最佳时间保存在本机。
+
+| 实测：用摇杆走位 | 实测：升级三选一 | 实测：巡林结算 |
+| --- | --- | --- |
+| <img src="docs/screenshots/tiny-survivor-field.png" width="200" alt="拖动浮动摇杆，小鸡斥候在草甸上移动"> | <img src="docs/screenshots/tiny-survivor-upgrade.png" width="200" alt="拾取经验升级后，从三项守林秘籍中选择一项"> | <img src="docs/screenshots/tiny-survivor-result.png" width="200" alt="巡林结算，显示存活时间、击破数和金币"> |
+
+性能验收用 Playwright 的桌面 Chromium 移动视口（390×844，DPR 2）连续采样 5 秒：至少 324 名同屏敌人，帧间隔 p95 ≤ 20 ms。验收环境为 Windows Server 2022、Chromium 156、NVIDIA Tesla T4（GRID 596.86 / WDDM，Canvas 2D 和光栅化已启用硬件加速）。游戏场景在逻辑分辨率下批量绘制缓存精灵，再合成到高 DPI 画布，界面文字保持原分辨率。另有 300 秒固定步长模拟，持续验证 320+ 敌人及对象池复用。未在手机真机或微信／小红书原生包上验证。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、逐关求解、刚体碰撞与长时间堆叠，以及浏览器真实触控、存档和道具。
+- `npm test`：验证大厅、逐关求解、刚体碰撞与长时间堆叠、割草波次和进化，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -53,4 +64,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots` 或 `STAR_MERGE_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots` 或 `TINY_SURVIVOR_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+
+如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
