@@ -171,6 +171,11 @@
     for (const [o,x,y] of visible) {
       A.ellipse(ctx,x + 2,y + 2,o.r * 0.65 * z,o.r * 0.25 * z,"#31477227");
       A.sprite(ctx,o,x,y,reduce.matches ? 0 : Math.sin(run.time * 33) * o.wobble * 0.13,z);
+      if (run.mode === "classic" && run.theme.goal.includes(o.kind)) {
+        const edible = S.edible(run.player,o), markY = y - o.height * z - 4;
+        A.ellipse(ctx,x,markY,5,5,edible ? "#fff0a7" : "#3a4672","#ffedb8",1);
+        if (!edible) A.ellipse(ctx,x,markY,1.2,1.2,"#ffedb8");
+      }
     }
     for (const o of run.troops) {
       const t = o.age / o.duration, by = o.by;
@@ -225,7 +230,8 @@
     }
     A.text(ctx,`半径 ${run.player.r.toFixed(1)} m`,23,758,{ size:13 });
     A.text(ctx,`已吞 ${run.player.eaten} 件 · ${run.player.xp} XP`,368,758,{ size:12,color:faded,align:"right" });
-    mid(now < messageUntil ? message : "单指拖动 · 比洞口小的都能吃",794,{ size:12,color:faded });
+    mid(now < messageUntil ? message : run.mode === "classic" ? "黄点：可吞目标 · 空心点：需先长大" :
+      "单指拖动 · 比洞口小的都能吃",794,{ size:12,color:faded });
   }
   function panel(y,h) {
     buttons = [];
@@ -243,8 +249,9 @@
       A.box(ctx,x+10,y+10,20,20,7,map.accent);
       A.text(ctx,String(i+1).padStart(2,"0"),x+20,y+21,{ face:mono,size:10,color:dark,align:"center" });
       A.text(ctx,map.name,x+39,y+21,{ size:13,weight:900 });
-      A.text(ctx,`${Math.round(map.pct * 100)}% · ${map.limit}s`,x+10,y+46,{ size:11,color:faded });
-      if (profile.cleared.includes(i)) A.text(ctx,"✓",x+136,y+46,{ size:14,color:"#276d62",align:"right" });
+      A.text(ctx,`${Math.round(map.pct * 100)}% · ${map.limit}s`,x+39,y+39,{ size:10,color:ink });
+      A.text(ctx,map.goal.map((id) => labels[id]).join(" · "),x+10,y+54,{ size:9,color:ink });
+      if (profile.cleared.includes(i)) A.text(ctx,"✓",x+136,y+39,{ size:12,color:"#276d62",align:"right" });
     });
     closeButton(620,home);
   }

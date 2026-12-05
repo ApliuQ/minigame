@@ -149,7 +149,7 @@
       box(x,y,w,h,14,c ? "#fae8de" : "#c3afd0",hover ? "#a6577e" : "#8b6c93",hover ? 2.8 : 1);
       if (!c) {
         A.paws(ctx,cx,225,1.25,"#9c83a8");
-        text("候餐区",cx,261,{ align:"center",size:11,color:"#614b78" });
+        text(hover ? "这里没有客人" : "候餐区",cx,261,{ align:"center",size:11,color:"#614b78" });
         continue;
       }
       const frac = Math.max(0,c.patience/c.limit);
@@ -165,7 +165,7 @@
           text(letters.get(k).short,start+m*22+11,r+10,{ align:"center",size:11 });
         }
       }
-      if (hover) text(run.counter[drag.slot] && c.orders.some((o) => S.matches(run.counter[drag.slot],o)) ? "松手送餐" : "配方不符",
+      if (hover) text(c.orders.some((o) => S.matches(run.counter[drag.slot],o)) ? "松手送餐" : "配方不符",
         cx,y+163,{ size:9,align:"center",color:berry });
     }
     stripes(12,128,366,19);
@@ -242,7 +242,7 @@
       }
       ctx.globalAlpha = 1;
     }
-    const message = now < noteUntil ? note : "奶茶顺序：杯 · 茶 · 料 · 温 · 封";
+    const message = now < noteUntil ? note : drag ? "按小票送餐 · 松开在空白处可取消" : "奶茶顺序：杯 · 茶 · 料 · 温 · 封";
     text(message,21,779,{ size:11,color:muted });
     if (drag && run.counter[drag.slot]) A.drink(ctx,drag.x,drag.y-32,1.13,run.counter[drag.slot]);
   }
@@ -345,7 +345,11 @@
     down = drag = null;
     if (finished) {
       const slot = clients.findIndex((r) => inside(p,r));
-      if (slot >= 0) S.serve(run,finished.slot,slot);
+      if (slot >= 0) {
+        const customer = run.customers[slot];
+        if (customer?.patience > 0) S.serve(run,finished.slot,slot);
+        else say("这里没有客人 · 成品已放回出餐台");
+      }
     } else if (b && b.id === pressed) b.fn();
     paint();
   });

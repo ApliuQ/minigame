@@ -43,8 +43,12 @@ async function play(fn) {
   } finally { await page.close(); }
 }
 
-test("Veggie Defense: real touch previews, builds, casts and earns three stars; progress survives reload", { timeout:85000 }, async () => {
+for (const n of [1,8]) test(`Veggie Defense: touch clears garden ${n} with three stars and persists progress`, { timeout:85000 }, async () => {
   await play(async (page) => {
+    if (n > 1) {
+      await page.evaluate(({ key,n }) => localStorage.setItem(key,JSON.stringify({ stars:{ [n-1]:3 } })),{ key,n });
+      await page.reload(); await page.clock.runFor(75);
+    }
     await tap(page,346,44);
     await tap(page,195,482);
     assert.equal(await screen(page),"field");
@@ -52,13 +56,13 @@ test("Veggie Defense: real touch previews, builds, casts and earns three stars; 
     assert.equal(await screen(page),"preview");
     await tap(page,195,551);
     assert.equal(await screen(page),"field");
-    const level = S.generate(1), actions = director(level), ids = Object.keys(S.TOWERS);
+    const level = S.generate(n), actions = director(level), ids = Object.keys(S.TOWERS);
     let selected = -1, built = 0, upgraded = 0, frost = 0, meteor = 0, early = false;
     async function execute({ action,i,type,x,y }) {
       if (action === "build" || action === "upgrade") {
         if (selected !== i) { await tap(page,level.pads[i].x,level.pads[i].y); selected = i; }
         if (action === "build") {
-          if (!built) await shot(page,"build");
+          if (!built && n === 1) await shot(page,"build");
           await tap(page,51+ids.indexOf(type)*71,706);
           built++;
         } else { await tap(page,230,705); upgraded++; }
@@ -67,13 +71,13 @@ test("Veggie Defense: real touch previews, builds, casts and earns three stars; 
       } else {
         await tap(page,160,770); selected = -1;
         await tap(page,x,y); meteor++;
-        if (meteor === 1) await shot(page,"battle");
+        if (meteor === 1 && n === 1) await shot(page,"battle");
       }
     }
     for (const a of actions(await snapshot(page))) await execute(a);
     await tap(page,300,769);
     await tap(page,252,56);
-    for (let i = 0;i < 75 && await screen(page) === "field";i++) {
+    for (let i = 0;i < 100 && await screen(page) === "field";i++) {
       const run = await snapshot(page);
       if (!early && run.wave === 1 && run.nextAt !== null) {
         await tap(page,300,768);
@@ -89,12 +93,12 @@ test("Veggie Defense: real touch previews, builds, casts and earns three stars; 
     const stats = await snapshot(page);
     assert.ok(stats.cooldown.frost > 0 && stats.cooldown.meteor > 0 && stats.time > 30);
     assert.equal(S.stars(stats),3);
-    await shot(page,"result");
+    if (n === 1) await shot(page,"result");
     await page.reload();
     await page.clock.runFor(80);
     assert.equal(await screen(page),"home");
     const data = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)),key);
-    assert.equal(data.stars[1],3);
+    assert.equal(data.stars[n],3);
   });
 });
 
@@ -115,5 +119,42 @@ test("Veggie Defense: background pauses a started wave and pause menu returns to
     await page.evaluate(() => { delete document.hidden; });
     await tap(page,195,510);
     await page.waitForURL(new URL("../../index.html",url).href);
+  });
+});
+
+test("Veggie Defense: final garden touch placement, sell and retry after leaks", { timeout:65000 }, async () => {
+  await play(async (page) => {
+    await page.evaluate((k) => localStorage.setItem(k,JSON.stringify({ stars:{ 14:3 },mute:true })),key);
+    await page.reload(); await page.clock.runFor(75);
+    await tap(page,195,550);
+    assert.equal(await screen(page),"levels");
+    await tap(page,296,510);
+    assert.equal(await screen(page),"field");
+    const initial = await snapshot(page), { level } = initial;
+    assert.equal(level.n,15);
+    const [pad] = level.pads;
+    await tap(page,pad.x+22,pad.y);
+    await tap(page,51,707);
+    assert.equal((await snapshot(page)).towers[0]?.type,"pea");
+    await tap(page,324,706);
+    assert.equal((await snapshot(page)).towers[0],null);
+    await tap(page,195,150);
+    await tap(page,318,702);
+    assert.equal(await screen(page),"preview");
+    await shot(page,"late-preview");
+    await tap(page,195,551);
+    await tap(page,300,770);
+    await tap(page,253,56);
+    await page.clock.runFor(2000);
+    await tap(page,160,770);
+    await tap(page,160,770);
+    await shot(page,"late-field");
+    for (let i=0;i<12 && await screen(page) === "field";i++) await page.clock.runFor(7000);
+    assert.equal(await screen(page),"result");
+    assert.equal((await snapshot(page)).state,"lost");
+    await shot(page,"late-failed");
+    await tap(page,195,477);
+    assert.equal(await screen(page),"field");
+    assert.equal((await snapshot(page)).level.n,15);
   });
 });

@@ -144,3 +144,36 @@ test("Hole City: plays a full 120-second battle with four opponents, visibility 
     await shot(page,"ranking");
   });
 });
+
+test("Hole City: touch steers through the canal and orchard, then retries a timed-out orchard", { timeout:110000 }, async () => {
+  await visit(async (page) => {
+    await tap(page,343,43);
+    for (const index of [5,9]) {
+      await tap(page,100,554);
+      await tap(page,115+(index%2)*157,259+Math.floor(index/2)*73);
+      assert.equal(await state(page),"city");
+      const drag = await dragStart(page);
+      let captured = false;
+      for (let i=0; i<300; i++) {
+        const [dx,dy,count,status] = await target(page);
+        if (status !== "live") break;
+        await steer(drag,dx,dy);
+        if (!captured && index === 9 && count >= 6) { await shot(page,"orchard"); captured = true; }
+        await page.clock.runFor(200);
+      }
+      await dragEnd(drag);
+      assert.equal(await state(page),"result");
+      assert.ok((await saved(page)).cleared.includes(index));
+      if (index !== 9) await tap(page,195,591);
+    }
+    await tap(page,195,530);
+    assert.equal(await state(page),"city");
+    for (let i=0;i<11 && await state(page) === "city";i++) await page.clock.runFor(10000);
+    assert.equal(await state(page),"result");
+    assert.equal(await page.evaluate(() => played.status),"lost");
+    await shot(page,"orchard-timeout");
+    await tap(page,195,530);
+    assert.equal(await state(page),"city");
+    assert.equal(await page.evaluate(() => played.index),9);
+  });
+});
