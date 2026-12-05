@@ -20,6 +20,7 @@
 | 贪吃蛇大作战 | 吃光点、冲刺截击，争夺发光牧场的长度榜。 | [游戏入口](games/snake-io/index.html) |
 | 深海钓鱼王 | 下钩躲鱼，收线上钩，再点击飞鱼换金币。 | [游戏入口](games/deep-fishing/index.html) |
 | 甜点消消乐 | 交换甜点、组合特效，沿糖霜王国路线完成 40 关。 | [游戏入口](games/candy-match/index.html) |
+| 合成小庄园 | 合成订单、攒星修复庄园，把旧花园变成街坊的聚会地。 | [游戏入口](games/merge-manor/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -184,6 +185,18 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 拖动时可[预览将要交换的相邻格](docs/screenshots/candy-match-drag-preview.png)，越过棋盘边缘不会扣步。测试包括前六关、七个后期关卡（含[第 40 关结算](docs/screenshots/candy-match-final-order.png)）的 Playwright 触屏流程、特效／道具专项以及 40 关解法回放。目标优先的模拟玩家不用道具可通关 40/40；偏爱高分、带随机性的模拟玩家每站各试 24 次，通过数为 24、19、17、19、19。此结果用于比较关卡，不代表真实玩家通过率。
 
 动画抽帧：[第 1 关交换](docs/screenshots/candy-match-early-swap.png) → [消除](docs/screenshots/candy-match-early-burst.png) → [掉落](docs/screenshots/candy-match-early-fall.png)；[第 31 关交换](docs/screenshots/candy-match-late-swap.png) → [消除](docs/screenshots/candy-match-late-burst.png) → [掉落](docs/screenshots/candy-match-late-fall.png)。另留有[巧克力蔓延](docs/screenshots/candy-match-spread.png)、[樱桃送达](docs/screenshots/candy-match-late-cherry.png)和[步数耗尽](docs/screenshots/candy-match-out.png)的实测图。浏览器验证使用桌面 Chromium 移动触屏视口和虚拟时钟，未测试手机真机或微信／小红书原生宿主。
+
+### 合成小庄园
+
+在 7×9 棋盘拖动两件同类同级物品合成；园艺、烘焙、工具、花艺、茶具和宠物用品各有 8 级。生成器每次用 1 体力，短暂冷却后可再次取货。满盘时可以合成腾格、拖到背包收纳，或确认出售。奶奶、邮差和小猫各有订单；每两张订单攒够 2 颗星，修复一处景观并听一段故事，共 15 处。
+
+体力上限 36，每五分钟恢复 1 点，关闭游戏也会恢复到上限。每日包裹最多补 12 点体力，每修复三处掉落一个宝箱，最多补 16 点体力；奖励还带金币，金币可扩容背包。棋盘、背包、体力、任务和音效设置保存在本机，不用联网。
+
+| [拖动吸附](docs/screenshots/merge-manor-drag.png) | [合成弹跳](docs/screenshots/merge-manor-merge.png) | [首处修复动画](docs/screenshots/merge-manor-repair-frame.png) | [庄园庆典](docs/screenshots/merge-manor-final.png) |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/merge-manor-drag.png" width="177" alt="种子吸附到相同物品所在格"> | <img src="docs/screenshots/merge-manor-merge.png" width="177" alt="种子合成幼芽，奶奶的订单可交付"> | <img src="docs/screenshots/merge-manor-repair.png" width="177" alt="门廊修好，原本的废墟变为小屋"> | <img src="docs/screenshots/merge-manor-final.png" width="177" alt="十五处景观全部修好，庄园举办庆典"> |
+
+生产逻辑模拟完成 15/15 处：首处只用开局物品；前三处累计花 14 体力；最后三处分别需 192、192、256 体力。按模拟用法，最后三处等待约 14.67、15.00、20.33 小时，全程约 77.17 小时（含自然恢复、每日奖励和宝箱；不代表真实玩家耗时）。Playwright 使用桌面 Chromium 移动触屏视口，从空白存档验证首单及整理，并从后期存档验证满盘恢复、最后两单和庆典。设置 `MERGE_MANOR_SCREENSHOTS=docs/screenshots` 运行 `node --test tests/merge-manor.browser.test.mjs` 可重拍。未验证手机真机或微信／小红书原生宿主。
 
 ## 开发
 
