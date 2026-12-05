@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/tea-shop/core.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url = new URL("../games/tea-shop/index.html",import.meta.url).href;
 const key = "pocket-arcade:tea-shop:v1";
@@ -155,6 +156,31 @@ test("Tea Shop: late menu, empty-seat recovery, upgrades, failure and a mid-game
     }
     assert.ok((await profile(page)).stars[12] >= 2);
     assert.ok(seen.has("vip") || seen.has("double"));
+  },true);
+});
+
+test("Tea Shop: the service HUD uses this day's thresholds and highlights the next star", { timeout:15000 }, async () => {
+  await visit(async (page) => {
+    await page.evaluate((k) => localStorage.setItem(k,JSON.stringify({ mute:true,stars:{ 1:1,2:1 } })),key);
+    await page.reload(); await page.clock.runFor(80);
+    const labels = await watchCanvasText(page);
+    await tap(page,196,482);
+    const read = async (served) => {
+      await labels.clear();
+      await page.evaluate((n) => { played.served = n; },served);
+      await page.clock.runFor(40);
+      return labels.read();
+    };
+    const next = await read(4);
+    assert.ok("已出餐 4 份" in next);
+    assert.ok("★1 4 份" in next && "☆2 7 份" in next && "☆3 8 份" in next);
+    assert.notEqual(next["☆2 7 份"],next["☆3 8 份"]);
+    await shot(page,"star-progress");
+    const done = await read(9);
+    assert.ok("已出餐 9 份" in done);
+    assert.ok(!Object.keys(done).some((label) => label.startsWith("出餐 9 /")));
+    assert.equal(done["★2 7 份"],done["★3 8 份"]);
+    assert.ok("★3 8 份" in done);
   },true);
 });
 

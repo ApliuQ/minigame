@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/candy-match/core.js";
 import { choose } from "./fixtures/candy-player.mjs";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url=new URL("../games/candy-match/index.html",import.meta.url).href;
 const savedKey="pocket-arcade:candy-match:v1";
@@ -120,16 +121,38 @@ test("Candy Match real touch tools, a lost run, pause, and special pair effects"
     assert.equal(await h.get("screen"),"out"); await h.shot("out");
     await h.tap(195,393); assert.equal(await h.get("screen"),"ad");
     await h.runFor(770); assert.equal(await h.get("screen"),"field"); assert.equal(await h.get("moves"),"5");
+    assert.ok(S.more(r));
     await h.page.evaluate(()=>{
       Object.defineProperty(document,"hidden",{ value:true,configurable:true }); document.dispatchEvent(new Event("visibilitychange"));
     });
     await h.runFor(48); assert.equal(await h.get("screen"),"pause");
     await h.page.evaluate(()=>{ delete document.hidden; });
     await h.tap(195,328);
+    const labels=await watchCanvasText(h.page);
+    const piece=r.board.findIndex((p)=>p&&p.s!=="cherry");
     await h.tap(74,665);
-    await h.tap(...origin(r.board.findIndex((p)=>p&&p.s!=="cherry"))); await h.finish();
+    await h.swipe(piece,piece+S.COL);
+    assert.equal(await h.get("animation"),"idle");
+    assert.ok("棒棒糖锤 · 1" in await labels.read());
+    await h.tap(...origin(piece)); await h.finish();
+    assert.ok(S.hammer(r,piece));
     assert.equal(await h.get("moves"),"5");
-    await h.tap(195,665); await h.swipe(0,1); await h.finish(); assert.equal(await h.get("moves"),"5");
+    await labels.clear();
+    await h.tap(195,665); await h.swipe(0,1);
+    assert.equal(await h.get("animation"),"idle");
+    assert.ok("交换手套 · 1" in await labels.read());
+    await h.tap(...origin(0)); await h.tap(...origin(1)); await h.finish();
+    assert.ok(S.play(r,0,1,true));
+    assert.equal(await h.get("moves"),"5");
+    await labels.clear();
+    while (r.phase==="play") {
+      const { a,b,next }=choose(r,"waste"); await h.swipe(a,b); await h.finish(); r=next;
+    }
+    assert.equal(await h.get("screen"),"out");
+    const used=await labels.read();
+    assert.ok("本局补步已使用" in used);
+    assert.ok(!("再试一次，或者补充五步" in used));
+    await h.shot("refill-used");
     await h.start(5);
     r=S.create(5);
     const growth=S.possible(r).find(([a,b])=>{

@@ -225,7 +225,7 @@
       else { tool=tool===id?"":id; tell(tool===id?`已选${title}`:"已取消道具"); }
       paint();
     },tool===id,!run.tools[id]));
-    const note=tool==="hammer"?"点一个格子敲掉它":tool==="glove"?"滑动交换相邻的两个格子":
+    const note=tool==="hammer"?"点按格子敲掉它 · 拖离取消":tool==="glove"?"依次点按两个相邻格 · 拖离取消":
       !active&&now-idle>=5000?"试着交换亮起的两个格子":`滑动交换 · 分数 ${active?.score??run.score}`;
     box(24,735,342,46,12,"#fff0d6","#be9aaa"); mid(note,758,14,muted);
   }
@@ -243,7 +243,7 @@
       if (run.level.n<S.COUNT) wide("map",486,"返回路线",map);
       wide("lobby",run.level.n<S.COUNT?549:486,"返回大厅",lobby);
     } else if (modal==="out") {
-      mid("步数用完啦",254,31,ink,950); mid("再试一次，或者补充五步",321,15,muted);
+      mid("步数用完啦",254,31,ink,950); mid(run.tools.ad?"再试一次，或者补充五步":"本局补步已使用",321,15,muted);
       if (run.tools.ad) wide("ad",368,"模拟广告 · +5 步",ad,true);
       wide("retry",431,"重玩本关",()=>start(run.level.n),!run.tools.ad); wide("map",494,"返回路线",map); wide("lobby",557,"返回大厅",lobby);
     } else {
@@ -296,7 +296,7 @@
     wake(); cv.setPointerCapture(e.pointerId); paint();
   });
   cv.addEventListener("pointermove",(e)=>{
-    if (pointer?.id!==e.pointerId||pointer.i===undefined||tool==="hammer") return;
+    if (pointer?.id!==e.pointerId||pointer.i===undefined||tool) return;
     const { x,y }=point(e); pointer.to=swipeTarget(pointer,x,y);
     idle=performance.now(); paint();
   });
@@ -308,11 +308,12 @@
       const b=button(x,y); if (b?.id===p.button) b.fn(); paint(); return;
     }
     if (modal||active||view!=="field") return;
+    if (tool&&cell(x,y)!==p.i) { paint(); return; }
     if (tool==="hammer") { action(()=>S.hammer(run,p.i)); return; }
-    const to=swipeTarget(p,x,y);
+    const to=tool?null:swipeTarget(p,x,y);
     idle=performance.now();
     if (to!==null) {
-      if (to>=0) action(()=>S.play(run,p.i,to,tool==="glove"));
+      if (to>=0) action(()=>S.play(run,p.i,to));
     } else if (selected>=0&&S.adj(selected,p.i)) action(()=>S.play(run,selected,p.i,tool==="glove"));
     else { selected=selected===p.i?-1:p.i; paint(); }
   }

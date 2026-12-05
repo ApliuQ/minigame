@@ -223,11 +223,16 @@
     text(`DAY ${String(run.level.day).padStart(2,"0")}  /  ${rush ? "RUSH HOUR" : "BUBBLE BAR"}`,21,29,{ face:mono,size:11,color:berry });
     text(`${Math.floor(seconds/60)}:${String(seconds%60).padStart(2,"0")}`,19,64,{ face:mono,size:36,weight:940,color:rush ? "#a34b75" : ink });
     text(`◉ ${run.earned}`,132,55,{ size:16,color:berry });
-    text(`出餐 ${run.served} / ${run.level.targets[0]}`,132,78,{ size:12,color:muted });
+    text(`已出餐 ${run.served} 份`,132,78,{ size:12,color:muted });
     button("pause",276,43,42,38,"Ⅱ",() => show("pause"),{ size:18 }); mute(43);
     text(rush ? "晚高峰 · 加快出餐！" : "★ 今日目标",21,107,{ size:11,color:berry });
-    text(run.level.targets.map((n,i) => `${run.served >= n ? "★" : "☆"}${i+1} ${n} 份`).join("   "),369,107,
-      { size:11,align:"right",color:muted });
+    const next = run.level.targets.findIndex((n) => run.served < n);
+    run.level.targets.forEach((n,i) => {
+      const x = 191+i*72, highlight = i === next;
+      if (highlight) box(x-34,96,68,22,8,"#fee5ad","#b18469");
+      text(`${run.served >= n ? "★" : "☆"}${i+1} ${n} 份`,x,107,
+        { size:11,align:"center",color:highlight ? berry : muted,weight:highlight ? 900 : 750 });
+    });
     drawCustomers(); drawCounter(); drawStations();
     for (const f of floaters) {
       const age = (now-f.at)/870, y = f.y-35*(reduce.matches ? 0 : age);

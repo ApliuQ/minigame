@@ -217,7 +217,7 @@
     }
     const hoveringBoard = drag && drag.p.y - LIFT >= Y && drag.p.y - LIFT < Y + C*8;
     const hint = hoveringBoard ? drag.preview ? "松手放置" : "此处放不下 · 换一个位置"
-      : run.revived ? "复活已使用" : "每局可模拟复活一次";
+      : run.level ? "拖动方块 · 收齐订单宝石" : run.revived ? "复活已使用" : "无落点时可复活一次";
     mid(invalidUntil > performance.now() ? "未放置 · 不扣步数" : hint,762,{ color:t.dim,size:12 });
     mid("08 × 08  /  BLOCK POST",790,{ color:t.dim,size:10,face:A.mono });
   }

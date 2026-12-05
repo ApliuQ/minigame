@@ -75,7 +75,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/hole-city-classic.png" width="200" alt="经典街区里的黑洞、城市物件、目标进度与屏幕摇杆"> | <img src="docs/screenshots/hole-city-clear.png" width="200" alt="经典市区完成吞噬目标，结算显示金币奖励"> | <img src="docs/screenshots/hole-city-ranking.png" width="200" alt="街区对战两分钟结束，按洞口大小展示五名参赛者"> |
 
-经典街区选关卡片列出要收集的品类；入场后，实心黄点表示现在就能吞的目标，空心点表示要先长大。另见[第 10 张图：蜜桃果园](docs/screenshots/hole-city-orchard.png)与[超时结算](docs/screenshots/hole-city-orchard-timeout.png)。试玩用桌面 Chromium 移动视口、Playwright 触屏输入与虚拟时钟；未验证手机真机或微信／小红书原生包。
+经典街区选关卡片列出要收集的品类，[星灯夜市卡片](docs/screenshots/hole-city-night-market-card.png)使用高对比度底色。入场后，实心黄点表示现在就能吞的目标，空心点表示要先长大。还差 1–3 个目标时，[画面边缘的箭头](docs/screenshots/hole-city-night-market-arrows.png)指向屏外可吞目标。另见[第 10 张图：蜜桃果园](docs/screenshots/hole-city-orchard.png)与[超时结算](docs/screenshots/hole-city-orchard-timeout.png)。试玩用桌面 Chromium 移动视口、Playwright 触屏输入与虚拟时钟；未验证手机真机或微信／小红书原生包。
 
 ### 方块爆爆乐
 
@@ -87,7 +87,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/block-blast-preview.png" width="200" alt="拖起一枚邮票，落点所填满的宝石行被高亮"> | <img src="docs/screenshots/block-blast-clear.png" width="200" alt="第三次连续清线，显示碎裂粒子和 Excellent 称赞"> | <img src="docs/screenshots/block-blast-result.png" width="200" alt="收齐首关宝石后，结算显示订单完成及下一关入口"> |
 
-拖到无效落点时浮块会变灰，松手会退回原位，不扣步数。清线称赞在下一次拖动期间不会盖住棋盘。另见[第 30 关清线预览](docs/screenshots/block-blast-late-preview.png)。Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
+拖到无效落点时浮块会变灰，松手会退回原位，不扣步数。清线称赞在下一次拖动期间不会盖住棋盘。经典模式提示无落点时可复活一次，[冒险步数用尽](docs/screenshots/block-blast-adventure-exhausted.png)不显示该提示。另见[第 30 关清线预览](docs/screenshots/block-blast-late-preview.png)。Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
 
 ### 喵喵奶茶铺
 
@@ -99,7 +99,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/tea-shop-counter.png" width="200" alt="动物顾客与奶茶小票，茶底设备正在运行"> | <img src="docs/screenshots/tea-shop-service.png" width="200" alt="拖给动物顾客后显示出餐飞币及小费"> | <img src="docs/screenshots/tea-shop-result.png" width="200" alt="营业日结束后显示星级、出餐数量和金币收入"> |
 
-成品拖到空座位时会回到出餐台并显示说明，不会扣耐心或消耗成品。另见[第 30 天菜单与空座反馈](docs/screenshots/tea-shop-late-counter.png)、[经营升级](docs/screenshots/tea-shop-upgrades.png)与[零星打烊](docs/screenshots/tea-shop-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
+成品拖到空座位时会回到出餐台并显示说明，不会扣耐心或消耗成品。HUD 显示已出餐份数，并高亮[当天的下一星档](docs/screenshots/tea-shop-star-progress.png)。另见[第 30 天菜单与空座反馈](docs/screenshots/tea-shop-late-counter.png)、[经营升级](docs/screenshots/tea-shop-upgrades.png)与[零星打烊](docs/screenshots/tea-shop-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
 
 ### 蔬菜保卫战
 
@@ -111,7 +111,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 | --- | --- | --- |
 | <img src="docs/screenshots/veggie-defense-build.png" width="200" alt="选中空地后显示参考射程和五种蔬菜塔"> | <img src="docs/screenshots/veggie-defense-battle.png" width="200" alt="陨石落向菜园路径上的害虫"> | <img src="docs/screenshots/veggie-defense-result.png" width="200" alt="守住菜篮后的三星结算"> |
 
-靠近种植位边缘时会选中最近的种植位，波次预告会提示对空或破甲策略。另见[第 15 关出波预告](docs/screenshots/veggie-defense-late-preview.png)、[多入口实战](docs/screenshots/veggie-defense-late-field.png)与[失守结算](docs/screenshots/veggie-defense-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
+靠近种植位边缘时会选中最近的种植位，[混合波次预告](docs/screenshots/veggie-defense-mixed-preview.png)会同时显示对空和破甲提示。另见[多入口实战](docs/screenshots/veggie-defense-late-field.png)与[失守结算](docs/screenshots/veggie-defense-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
 
 ### 弹珠肉鸽
 
@@ -184,6 +184,8 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 | <img src="docs/screenshots/candy-match-map.png" width="177" alt="糖霜庭院路线与已评星关卡"> | <img src="docs/screenshots/candy-match-double-jelly.png" width="177" alt="双层果冻用两层边框标记"> | <img src="docs/screenshots/candy-match-special.png" width="177" alt="条纹与包装炸弹清除三行三列"> | <img src="docs/screenshots/candy-match-party.png" width="177" alt="甜蜜狂欢将剩余步数兑换为特效"> |
 
 拖动时可[预览将要交换的相邻格](docs/screenshots/candy-match-drag-preview.png)，越过棋盘边缘不会扣步。测试包括前六关、七个后期关卡（含[第 40 关结算](docs/screenshots/candy-match-final-order.png)）的 Playwright 触屏流程、特效／道具专项以及 40 关解法回放。目标优先的模拟玩家不用道具可通关 40/40；偏爱高分、带随机性的模拟玩家每站各试 24 次，通过数为 24、19、17、19、19。此结果用于比较关卡，不代表真实玩家通过率。
+
+锤子单点目标，手套依次点按两个相邻格；拖出起始格再松手会取消这次点按，不消耗道具。补过五步后若再次耗尽，结算会说明[本局补步已使用](docs/screenshots/candy-match-refill-used.png)。
 
 动画抽帧：[第 1 关交换](docs/screenshots/candy-match-early-swap.png) → [消除](docs/screenshots/candy-match-early-burst.png) → [掉落](docs/screenshots/candy-match-early-fall.png)；[第 31 关交换](docs/screenshots/candy-match-late-swap.png) → [消除](docs/screenshots/candy-match-late-burst.png) → [掉落](docs/screenshots/candy-match-late-fall.png)。另留有[巧克力蔓延](docs/screenshots/candy-match-spread.png)、[樱桃送达](docs/screenshots/candy-match-late-cherry.png)和[步数耗尽](docs/screenshots/candy-match-out.png)的实测图。浏览器验证使用桌面 Chromium 移动触屏视口和虚拟时钟，未测试手机真机或微信／小红书原生宿主。
 

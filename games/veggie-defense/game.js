@@ -285,8 +285,11 @@
         text(`×${n}`,x+133,y+17,{ align:"right",color:green,size:11 });
       });
       const air = count.has("air"), armor = count.has("armor") || count.has("boss");
-      const tip = air ? "有飞蛾：用豌豆、洋葱或蘑菇对空" : armor ? "有重甲：蘑菇可贯穿并破甲" : "新塔放在拐角，可覆盖更长一段路";
-      mid(tip,508,{ size:11,color:green });
+      const tips = [];
+      if (air) tips.push("有飞蛾：用豌豆、洋葱或蘑菇对空");
+      if (armor) tips.push("有重甲：蘑菇可贯穿并破甲");
+      if (!tips.length) tips.push("新塔放在拐角，可覆盖更长一段路");
+      tips.forEach((tip,i) => mid(tip,508+(i-(tips.length-1)/2)*21,{ size:11,color:green }));
       back(537,"返回菜园",() => show(null));
     } else if (modal === "pause") {
       panel(222,382,"休息片刻","害虫和技能冷却都暂停了");
