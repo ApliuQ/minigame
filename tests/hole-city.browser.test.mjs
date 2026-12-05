@@ -1,0 +1,146 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { test, before, after } from "node:test";
+import { chromium } from "playwright";
+import S from "../games/hole-city/core.js";
+
+const url = new URL("../games/hole-city/index.html",import.meta.url).href;
+const screenshots = process.env.HOLE_CITY_SCREENSHOTS;
+const key = "pocket-arcade:hole-city:v1";
+let browser;
+before(async () => { browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH || undefined }); });
+after(async () => { await browser?.close(); });
+async function visit(play) {
+  const page = await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
+  const errors = [];
+  page.on("pageerror",(error) => errors.push(error.message));
+  page.on("console",(message) => { if (message.type() === "error") errors.push(message.text()); });
+  try {
+    const date = new Date(2026,11,5,12);
+    await page.clock.install({ time:date });
+    await page.clock.pauseAt(new Date(date.getTime() + 1000));
+    const source = await readFile(new URL("core.js",url),"utf8");
+    await page.route("**/core.js",(route) => route.fulfill({ contentType:"application/javascript",body:`${source}
+      const create = HoleSim.create;
+      HoleSim.create = (...args) => (globalThis.played = create(...args));` }));
+    await page.goto(url);
+    await page.clock.runFor(55);
+    await play(page);
+    assert.deepEqual(errors,[]);
+  } finally { await page.close(); }
+}
+async function point(page,x,y) {
+  const box = await page.locator("canvas").boundingBox();
+  assert.ok(box);
+  return { x:box.x + x * box.width / S.W,y:box.y + y * box.height / S.H };
+}
+async function tap(page,x,y) {
+  const p = await point(page,x,y);
+  await page.touchscreen.tap(p.x,p.y);
+  await page.clock.runFor(36);
+}
+function state(page) { return page.locator("canvas").getAttribute("data-screen"); }
+function saved(page) { return page.evaluate((key) => JSON.parse(localStorage.getItem(key)),key); }
+async function shot(page,name) {
+  if (screenshots) await page.screenshot({ clip:await page.locator("canvas").boundingBox(),path:join(screenshots,`hole-city-${name}.png`) });
+}
+async function dragStart(page) {
+  const cdp = await page.context().newCDPSession(page), base = await point(page,192,621), offset = await point(page,233,662);
+  await cdp.send("Input.dispatchTouchEvent",{ type:"touchStart",touchPoints:[base] });
+  return { cdp,base,d:offset.x - base.x };
+}
+async function steer(drag,dx,dy) {
+  const { cdp,base,d } = drag;
+  await cdp.send("Input.dispatchTouchEvent",{ type:"touchMove",touchPoints:[{ x:base.x + d * dx,y:base.y + d * dy }] });
+}
+async function dragEnd({ cdp }) {
+  await cdp.send("Input.dispatchTouchEvent",{ type:"touchEnd",touchPoints:[] });
+  await cdp.detach();
+}
+function target(page) {
+  return page.evaluate(() => {
+    const run = globalThis.played;
+    let best, score = Infinity;
+    for (const o of run.objects) {
+      if (o.state !== "up" || !HoleSim.edible(run.player,o)) continue;
+      const d = Math.hypot(o.x - run.player.x,o.y - run.player.y);
+      const cost = d * (run.theme.goal.includes(o.kind) ? 0.68 : 1.25);
+      if (cost < score) { score = cost; best = { dx:o.x - run.player.x,dy:o.y - run.player.y }; }
+    }
+    if (!best) return [0,0,run.collected,run.status];
+    const n = Math.hypot(best.dx,best.dy) || 1;
+    return [best.dx / n,best.dy / n,run.collected,run.status];
+  });
+}
+
+test("Hole City: touch steering clears a classic objective, grows the hole and buys a persistent skin", { timeout:85000 }, async () => {
+  await visit(async (page) => {
+    await tap(page,343,43);
+    await tap(page,100,554);
+    assert.equal(await state(page),"maps");
+    await tap(page,111,258);
+    assert.equal(await state(page),"city");
+    const drag = await dragStart(page);
+    let photographed = false;
+    for (let i = 0; i < 650; i++) {
+      const [dx,dy,count,status] = await target(page);
+      if (status !== "live") break;
+      await steer(drag,dx,dy);
+      if (!photographed && count >= 12) { photographed = true; await shot(page,"classic"); }
+      await page.clock.runFor(160);
+    }
+    await dragEnd(drag);
+    assert.ok(photographed);
+    assert.equal(await state(page),"result");
+    const cleared = await saved(page);
+    assert.deepEqual(cleared.cleared,[0]);
+    assert.ok(cleared.coins >= 21 && cleared.best > 100);
+    await shot(page,"clear");
+    await tap(page,195,591);
+    await tap(page,276,557);
+    assert.equal(await state(page),"shop");
+    await tap(page,195,333);
+    assert.equal((await saved(page)).skin,"peach");
+    assert.equal((await saved(page)).coins,cleared.coins - 18);
+    await page.reload();
+    await page.clock.runFor(55);
+    assert.equal(await state(page),"home");
+    assert.equal((await saved(page)).skin,"peach");
+  });
+});
+
+test("Hole City: plays a full 120-second battle with four opponents, visibility pause and ranked result", { timeout:100000 }, async () => {
+  await visit(async (page) => {
+    await tap(page,344,43);
+    await tap(page,195,471);
+    assert.equal(await state(page),"city");
+    const drag = await dragStart(page);
+    await steer(drag,1,0);
+    await page.clock.runFor(850);
+    await dragEnd(drag);
+    await page.evaluate(() => {
+      Object.defineProperty(document,"hidden",{ value:true,configurable:true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.clock.runFor(50);
+    assert.equal(await state(page),"pause");
+    const time = () => page.evaluate(() => globalThis.played.time);
+    const atPause = await time();
+    await page.clock.runFor(3000);
+    assert.equal(await time(),atPause);
+    await page.evaluate(() => { delete document.hidden; });
+    await tap(page,195,393);
+    for (let i = 0; i < 13 && await state(page) === "city"; i++) await page.clock.runFor(10000);
+    assert.equal(await state(page),"result");
+    const stats = await page.evaluate(() => {
+      const run = globalThis.played;
+      return { time:run.time,status:run.status,names:HoleSim.ranking(run).map((h) => h.name),eaten:run.player.eaten };
+    });
+    assert.ok(Math.abs(stats.time - 120) < 1e-6);
+    assert.equal(stats.status,"rank");
+    assert.equal(new Set(stats.names).size,5);
+    assert.ok(stats.eaten > 0);
+    await shot(page,"ranking");
+  });
+});
