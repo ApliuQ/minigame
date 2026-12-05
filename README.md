@@ -23,6 +23,7 @@
 | 合成小庄园 | 合成订单、攒星修复庄园，把旧花园变成街坊的聚会地。 | [游戏入口](games/merge-manor/index.html) |
 | 节奏喵喵 | 跟着音乐点、按、划，把每一拍接成连击。 | [游戏入口](games/beat-cat/index.html) |
 | 停车场大逃脱 | 短滑挪位、长滑驶出，等行人先过再送全场上路。 | [游戏入口](games/car-escape/index.html) |
+| 喵喵酷跑 | 三车道跳栏、钻杆、跑上车顶，在日落车站甩开保安狗。 | [游戏入口](games/cat-runner/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -227,6 +228,16 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 | <img src="docs/screenshots/car-escape-lot.png" width="177" alt="新手三辆车的俯视停车场与出口方向"> | <img src="docs/screenshots/car-escape-rebound.png" width="177" alt="遇到障碍后闪出碰撞反馈并回弹"> | <img src="docs/screenshots/car-escape-yield.png" width="177" alt="汽车在停车线等待来车通过"> | <img src="docs/screenshots/car-escape-turntable.png" width="177" alt="末关汽车在闸门关闭时旋转"> |
 
 另见[首页](docs/screenshots/car-escape-home.png)、[拖动预览](docs/screenshots/car-escape-blocked-preview.png)、[首关三星](docs/screenshots/car-escape-win.png)、[闸门开启](docs/screenshots/car-escape-gate.png)、[超时](docs/screenshots/car-escape-timeout.png)、[末关三星](docs/screenshots/car-escape-final.png)和[车队展厅](docs/screenshots/car-escape-shop.png)。[设计与验收记录](games/car-escape/GDD.md)。设置 `CAR_ESCAPE_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/car-escape.browser.test.mjs` 可重拍。
+
+### 喵喵酷跑
+
+横划换道、上划跳跃、下划翻滚，空中和翻滚时也能改道。列车既能绕开也能跳上车顶；金币、磁铁、双倍、喷气背包和滑板分布在不断提速的站台上。第一次无保护撞击让保安狗追近，第二次被抓；每局可模拟复活一次。每个区块都在最高速度下检验通路，完成三个并行任务可提高分数倍率，收集每日 MEOW 字母可兑换金币。角色、滑板外观及进度保存在本地。
+
+| 日落轨道 | 跳过矮栏 | 翻滚钻杆 | 奔跑于列车车顶 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/cat-runner-station.png" width="177" alt="日落车站的三条轨道与前方路障"> | <img src="docs/screenshots/cat-runner-jump.png" width="177" alt="猫咪向上划后跳过矮栏"> | <img src="docs/screenshots/cat-runner-roll.png" width="177" alt="猫咪翻滚钻过高杆"> | <img src="docs/screenshots/cat-runner-roof.png" width="177" alt="猫咪落在列车上继续跑"> |
+
+另见[首页](docs/screenshots/cat-runner-home.png)、[空中金币走廊](docs/screenshots/cat-runner-jet.png)、[保安狗追近](docs/screenshots/cat-runner-chase.png)、[首次结算](docs/screenshots/cat-runner-first-result.png)、[寻宝结算](docs/screenshots/cat-runner-result.png)、[任务与寻宝](docs/screenshots/cat-runner-missions.png)和[滑板商店](docs/screenshots/cat-runner-shop.png)。[设计与验收](games/cat-runner/GDD.md)。设置 `CAT_RUNNER_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/cat-runner.browser.test.mjs` 可重拍。另设 `CAT_RUNNER_PERF=1` 可测移动视口 DPR 2 的[最高速度](docs/screenshots/cat-runner-max-speed.png)帧间隔。
 
 ## 开发
 
