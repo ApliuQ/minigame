@@ -148,6 +148,29 @@
     }
   }
   function screenPoint(x,y) { return [195 + (x - camera.x) * camera.zoom,CY + (y - camera.y) * camera.zoom * ISO]; }
+  function drawOffscreenGoals() {
+    const left = run.goal - run.collected;
+    if (run.mode !== "classic" || left < 1 || left > 3) return;
+    const [px,py] = screenPoint(run.player.x,run.player.y), arrows = [];
+    const targets = run.objects.flatMap((o) => {
+      if (o.state !== "up" || !run.theme.goal.includes(o.kind) || !S.edible(run.player,o)) return [];
+      const [x,y] = screenPoint(o.x,o.y);
+      if (x >= 0 && x <= W && y >= TOP && y <= BOTTOM) return [];
+      return [{ dx:x-px,dy:y-py,distance:Math.hypot(x-px,y-py) }];
+    }).sort((a,b) => a.distance-b.distance);
+    const sx = Math.max(15,Math.min(W-15,px)), sy = Math.max(TOP+15,Math.min(BOTTOM-15,py));
+    for (const { dx,dy } of targets) {
+      const scale = Math.min(dx > 0 ? (W-15-sx)/dx : dx < 0 ? (15-sx)/dx : Infinity,
+        dy > 0 ? (BOTTOM-15-sy)/dy : dy < 0 ? (TOP+15-sy)/dy : Infinity);
+      const x = sx+dx*scale, y = sy+dy*scale;
+      if (arrows.some(([ax,ay]) => Math.hypot(x-ax,y-ay) < 27)) continue;
+      arrows.push([x,y]);
+      ctx.save(); ctx.translate(x,y); ctx.rotate(Math.atan2(dy,dx));
+      ctx.beginPath(); ctx.moveTo(10,0); ctx.lineTo(-7,8); ctx.lineTo(-4,0); ctx.lineTo(-7,-8); ctx.closePath();
+      ctx.lineWidth = 2; ctx.strokeStyle = "#273c65"; ctx.fillStyle = "#fff0a7"; ctx.fill(); ctx.stroke(); ctx.restore();
+      if (arrows.length === left) break;
+    }
+  }
   function drawWorld(now) {
     const z = camera.zoom;
     ctx.save(); ctx.beginPath(); ctx.rect(0,TOP,W,BOTTOM - TOP); ctx.clip();
@@ -203,6 +226,7 @@
       A.text(ctx,f.label,x,y-35-t*31,{ size:13,align:"center",weight:850 });
     }
     ctx.restore();
+    drawOffscreenGoals();
   }
   function drawGame(now) {
     drawWorld(now);
@@ -245,7 +269,7 @@
     mid("任选街区 · 吞完指定比例",208,{ size:13,color:faded });
     THEMES.forEach((map,i) => {
       const x = 42 + (i % 2) * 157,y = 232 + Math.floor(i / 2) * 73;
-      button(`map-${i}`,x,y,149,63,"",() => start("classic",i),{ fill:map.block,edge:"#a7b7bd",r:10 });
+      button(`map-${i}`,x,y,149,63,"",() => start("classic",i),{ fill:map.card ?? map.block,edge:"#a7b7bd",r:10 });
       A.box(ctx,x+10,y+10,20,20,7,map.accent);
       A.text(ctx,String(i+1).padStart(2,"0"),x+20,y+21,{ face:mono,size:10,color:dark,align:"center" });
       A.text(ctx,map.name,x+39,y+21,{ size:13,weight:900 });

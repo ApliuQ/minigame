@@ -145,6 +145,47 @@ test("Hole City: plays a full 120-second battle with four opponents, visibility 
   });
 });
 
+test("Hole City: the night-market card is brighter and only edible offscreen goals get arrows", { timeout:15000 }, async () => {
+  await visit(async (page) => {
+    await tap(page,343,43);
+    await tap(page,100,554);
+    assert.equal(await state(page),"maps");
+    const card = await page.evaluate(() => {
+      const canvas = document.querySelector("canvas"), c = canvas.getContext("2d");
+      return [...c.getImageData(Math.round(338*canvas.width/390),Math.round(351*canvas.height/820),1,1).data];
+    });
+    assert.deepEqual(card,[212,213,235,255]);
+    await shot(page,"night-market-card");
+    await tap(page,272,332);
+    assert.equal(await state(page),"city");
+    await page.evaluate(() => {
+      const fill = CanvasRenderingContext2D.prototype.fill;
+      window.arrowAngles = [];
+      CanvasRenderingContext2D.prototype.fill = function (...args) {
+        if (this.canvas === document.querySelector("canvas") && this.fillStyle === "#fff0a7" && this.lineWidth === 2) {
+          const { a,b } = this.getTransform();
+          arrowAngles.push(Math.atan2(b,a));
+        }
+        return fill.apply(this,args);
+      };
+      const r = played, template = r.objects.find((o) => r.theme.goal.includes(o.kind));
+      const item = (dx,dy,radius,kind = template.kind) => ({
+        ...template,x:r.player.x+dx,y:r.player.y+dy,r:radius,kind,state:"up",vx:0,vy:0,
+      });
+      r.objects = [item(400,0,6),item(-420,0,6),item(0,440,2*r.player.r),item(0,-440,6,"crate"),item(80,60,6)];
+    });
+    const angles = async (left) => {
+      await page.evaluate((n) => { played.collected = played.goal-n; arrowAngles.length = 0; },left);
+      await page.clock.runFor(48);
+      return page.evaluate(() => [...new Set(arrowAngles.map((a) => (Math.round(a*180/Math.PI)+360)%360))]);
+    };
+    assert.deepEqual(await angles(4),[]);
+    assert.deepEqual(await angles(3),[0,180]);
+    await shot(page,"night-market-arrows");
+    assert.deepEqual(await angles(1),[0]);
+  });
+});
+
 test("Hole City: touch steers through the canal and orchard, then retries a timed-out orchard", { timeout:110000 }, async () => {
   await visit(async (page) => {
     await tap(page,343,43);

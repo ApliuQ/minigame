@@ -5,6 +5,7 @@ import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/veggie-defense/core.js";
 import { director } from "./fixtures/veggie-balance.mjs";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url = new URL("../games/veggie-defense/index.html",import.meta.url).href;
 const key = "pocket-arcade:veggie-defense:v1";
@@ -143,6 +144,19 @@ test("Veggie Defense: final garden touch placement, sell and retry after leaks",
     assert.equal(await screen(page),"preview");
     await shot(page,"late-preview");
     await tap(page,195,551);
+    const mixed = level.waves.findIndex((wave) => wave.some(({ type }) => type === "air") &&
+      wave.some(({ type }) => type === "armor" || type === "boss"));
+    assert.ok(mixed >= 0);
+    const labels = await watchCanvasText(page);
+    await page.evaluate((i) => { played.wave = i; },mixed);
+    await tap(page,318,702);
+    assert.equal(await screen(page),"preview");
+    const warnings = await labels.read();
+    assert.ok("有飞蛾：用豌豆、洋葱或蘑菇对空" in warnings);
+    assert.ok("有重甲：蘑菇可贯穿并破甲" in warnings);
+    await shot(page,"mixed-preview");
+    await tap(page,195,551);
+    await page.evaluate(() => { played.wave = 0; });
     await tap(page,300,770);
     await tap(page,253,56);
     await page.clock.runFor(2000);

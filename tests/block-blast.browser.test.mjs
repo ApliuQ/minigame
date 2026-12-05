@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { before, after, test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/block-blast/core.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url = new URL("../games/block-blast/index.html",import.meta.url).href;
 const key = "pocket-arcade:block-blast:v1";
@@ -85,8 +86,10 @@ test("Block Blast: classic touch blocks, revives once, saves high score and paus
     await tap(page,190,391);
     await tap(page,194,553);
     await waitScreen(page,"home");
+    const labels = await watchCanvasText(page);
     await tap(page,195,480);
     await waitScreen(page,"game");
+    assert.ok("无落点时可复活一次" in await labels.read());
     await gesture(page,{ slot:0,id:0,x:0,y:0 });
     await waitScreen(page,"result");
     assert.equal((await saved(page)).best,1);
@@ -117,6 +120,31 @@ test("Block Blast: classic touch blocks, revives once, saves high score and paus
       run.grid = run.grid.map((_,i) => i%8 === (i>>3) || i%8 === ((i>>3)+1)%8 ? 0 : 1);
       run.tray = [{ id:0,color:2 },{ id:10,color:4 },{ id:10,color:5 }];
       return globalThis.played = run;
+    };
+  `);
+});
+
+test("Block Blast: an exhausted adventure does not show the classic revive hint", { timeout:15000 }, async () => {
+  await session(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,132,551);
+    await waitScreen(page,"levels");
+    await tap(page,74,274);
+    await waitScreen(page,"game");
+    await gesture(page,{ slot:0,id:0,x:0,y:0 });
+    await waitScreen(page,"result");
+    const rendered = await labels.read();
+    assert.ok("步数用尽" in rendered);
+    assert.ok(!Object.keys(rendered).some((label) => label.includes("复活")));
+    await shot(page,"adventure-exhausted");
+  },`
+    const create = Blast.create;
+    Blast.create = (...args) => {
+      const run = create(...args);
+      run.level.limit = 1;
+      run.grid[0] = 0;
+      run.tray[0] = { id:0,color:1 };
+      return run;
     };
   `);
 });
