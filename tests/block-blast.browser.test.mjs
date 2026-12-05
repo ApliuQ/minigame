@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { before, after, test } from "node:test";
+import { chromium } from "playwright";
+import S from "../games/block-blast/core.js";
+
+const url = new URL("../games/block-blast/index.html",import.meta.url).href;
+const key = "pocket-arcade:block-blast:v1";
+const shots = process.env.BLOCK_BLAST_SCREENSHOTS;
+let browser;
+before(async () => { browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH || undefined }); });
+after(async () => { await browser?.close(); });
+const board = (p) => p.locator("canvas");
+const waitScreen = (p,s) => p.waitForFunction((s) => document.querySelector("canvas").dataset.screen === s,s);
+const saved = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)),key);
+async function session(play,fixture = "") {
+  const page = await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
+  const errors = [];
+  page.on("pageerror",(e) => errors.push(e.message));
+  page.on("console",(m) => { if (m.type() === "error") errors.push(m.text()); });
+  try {
+    if (fixture) {
+      const raw = await readFile(new URL("core.js",url),"utf8");
+      await page.route("**/core.js",(route) => route.fulfill({ contentType:"application/javascript",body:`${raw}\n${fixture}` }));
+    }
+    await page.goto(url);
+    await waitScreen(page,"home");
+    await play(page);
+    assert.deepEqual(errors,[]);
+  } finally { await page.close(); }
+}
+async function point(page,x,y) {
+  const b = await board(page).boundingBox();
+  return { x:b.x+x*b.width/390,y:b.y+y*b.height/820 };
+}
+async function tap(page,x,y) {
+  const p = await point(page,x,y);
+  await page.touchscreen.tap(p.x,p.y);
+}
+async function shot(page,name) {
+  if (shots) await board(page).screenshot({ path:join(shots,`block-blast-${name}.png`) });
+}
+async function gesture(page,m,inspect) {
+  const s = S.SHAPES[m.id];
+  const from = await point(page,80+m.slot*115,672);
+  const to = await point(page,27+(m.x+s.w/2)*42,225+(m.y+s.h/2)*42+62);
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send("Input.dispatchTouchEvent",{ type:"touchStart",touchPoints:[from] });
+    for (const f of [.43,1]) await cdp.send("Input.dispatchTouchEvent",{ type:"touchMove",
+      touchPoints:[{ x:from.x+(to.x-from.x)*f,y:from.y+(to.y-from.y)*f }] });
+    if (inspect) await inspect();
+    await cdp.send("Input.dispatchTouchEvent",{ type:"touchEnd",touchPoints:[] });
+  } finally { await cdp.detach(); }
+}
+
+test("Block Blast: touch previews a gem line, animates the clear and completes the first order", { timeout:30000 }, async () => {
+  await session(async (page) => {
+    await tap(page,342,50);
+    await tap(page,132,551);
+    await waitScreen(page,"levels");
+    await tap(page,73,273);
+    await waitScreen(page,"game");
+    const level = S.adventure(0);
+    for (const [i,move] of level.route.entries()) await gesture(page,move,i === 0 ? async () => {
+      await page.waitForFunction(() => document.querySelector("canvas").dataset.previewLines === "1");
+      await shot(page,"preview");
+    } : undefined);
+    await page.waitForFunction(() => document.querySelector("#announcement").textContent.includes("达成"));
+    await shot(page,"clear");
+    await waitScreen(page,"result");
+    assert.deepEqual((await saved(page)).cleared,[0]);
+    await shot(page,"result");
+    await page.reload();
+    await waitScreen(page,"home");
+    assert.deepEqual((await saved(page)).cleared,[0]);
+  });
+});
+
+test("Block Blast: classic touch blocks, revives once, saves high score and pauses in the background", { timeout:30000 }, async () => {
+  await session(async (page) => {
+    await tap(page,288,550);
+    await waitScreen(page,"themes");
+    await tap(page,190,391);
+    await tap(page,194,553);
+    await waitScreen(page,"home");
+    await tap(page,195,480);
+    await waitScreen(page,"game");
+    await gesture(page,{ slot:0,id:0,x:0,y:0 });
+    await waitScreen(page,"result");
+    assert.equal((await saved(page)).best,1);
+    await tap(page,194,430);
+    await waitScreen(page,"ad");
+    await waitScreen(page,"game");
+    assert.deepEqual(await page.evaluate(() => Blast.CENTER.map((i) => globalThis.played.grid[i])),Array(9).fill(0));
+    assert.equal(await page.evaluate(() => globalThis.played.revived),true);
+    await page.evaluate(() => {
+      Object.defineProperty(document,"hidden",{ value:true,configurable:true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitScreen(page,"pause");
+    await page.evaluate(() => { delete document.hidden; });
+    await tap(page,195,351);
+    await waitScreen(page,"game");
+    await page.reload();
+    await waitScreen(page,"home");
+    const profile = await saved(page);
+    assert.equal(profile.best,1);
+    assert.equal(profile.theme,1);
+    await tap(page,196,725);
+    await page.waitForURL(new URL("../../index.html",url).href);
+  },`
+    const create = Blast.create;
+    Blast.create = (...args) => {
+      const run = create(...args);
+      run.grid = run.grid.map((_,i) => i%8 === (i>>3) || i%8 === ((i>>3)+1)%8 ? 0 : 1);
+      run.tray = [{ id:0,color:2 },{ id:10,color:4 },{ id:10,color:5 }];
+      return globalThis.played = run;
+    };
+  `);
+});

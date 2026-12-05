@@ -11,6 +11,7 @@
 | 萌兵割草 | 一指领着萌兵走位，搭配自动武器守住五分钟草甸。 | [游戏入口](games/tiny-survivor/index.html) |
 | 拧螺丝大作战 | 拆掉层层木板和亚克力板，把彩钉装进同色三格盒。 | [游戏入口](games/screw-jam/index.html) |
 | 黑洞大胃王 | 拖着黑洞吃遍街区，或和四位对手比谁吃得最大。 | [游戏入口](games/hole-city/index.html) |
+| 方块爆爆乐 | 在八格棋盘上拼满行列，把彩色宝石寄出邮局。 | [游戏入口](games/block-blast/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -60,11 +61,23 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 在桌面 Chromium 移动视口以 Playwright 发送触屏输入，使用浏览器虚拟时钟加速测试；未验证手机真机或微信／小红书原生包。
 
+### 方块爆爆乐
+
+每批拿三块，随意选择摆放顺序。拖动时方块浮在手指上方，棋盘标出落点和将清除的行列；没有任何合法落点的块会变灰。一次清多线可拿额外分，连续多次放置都清线可叠加倍率，全盘清空再加 300 分。经典模式根据分数调整形状权重，每次发牌前以回溯模拟消行，保证至少有一种方案放完当批三块，但摆错位置仍可能结束游戏。
+
+宝石冒险有 30 关：在步数内消除指定颜色宝石所在的行列。卡死时若能继续，每局可模拟广告复活一次，清空中心九格；冒险中不补步、不计入新宝石。三套主题、经典最高分、通关记录和音效开关存于当前浏览器。
+
+| 实测：拖放与清线预览 | 实测：清线与三连 | 实测：首关宝石结算 |
+| --- | --- | --- |
+| <img src="docs/screenshots/block-blast-preview.png" width="200" alt="拖起一枚邮票，落点所填满的宝石行被高亮"> | <img src="docs/screenshots/block-blast-clear.png" width="200" alt="第三次连续清线，显示碎裂粒子和 Excellent 称赞"> | <img src="docs/screenshots/block-blast-result.png" width="200" alt="收齐首关宝石后，结算显示订单完成及下一关入口"> |
+
+Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续局和存档；未验证手机真机或微信／小红书原生包。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -86,6 +99,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots` 或 `HOLE_CITY_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots` 或 `BLOCK_BLAST_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
