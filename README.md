@@ -19,6 +19,7 @@
 | 画线救狗狗 | 用一笔会下坠的墨线，帮狗狗挡住十秒蜂群。 | [游戏入口](games/save-doge/index.html) |
 | 贪吃蛇大作战 | 吃光点、冲刺截击，争夺发光牧场的长度榜。 | [游戏入口](games/snake-io/index.html) |
 | 深海钓鱼王 | 下钩躲鱼，收线上钩，再点击飞鱼换金币。 | [游戏入口](games/deep-fishing/index.html) |
+| 甜点消消乐 | 交换甜点、组合特效，沿糖霜王国路线完成 40 关。 | [游戏入口](games/candy-match/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -164,6 +165,20 @@ Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，未在�
 
 Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三段操作、后台暂停、离线收益、升级和存档。未测试手机真机或微信／小红书原生宿主。
 
+### 甜点消消乐
+
+在 8 × 9 棋盘上滑动相邻甜点。三连消除，四连做出条纹，L／T 形做出包装炸弹，五连生成彩虹球；交换两个特效可打出交叉光束、三行三列、大范围爆炸或全屏消除。甜点掉落后继续连锁计分。静止五秒会标出一步，无解时自动洗牌且不扣步。
+
+糖霜王国路线有五站、40 关：达到分数、收集指定甜点、清单双层果冻、解开冰层、阻止巧克力扩散或运送樱桃到底。订单达标后，剩余步数会转为「甜蜜狂欢」特效。每关有一次棒棒糖锤、交换手套和离线模拟广告 +5 步，不设体力限制。星级、进度和音效设置保存在本机。
+
+| 实测：地图路线 | 实测：果冻棋盘 | 实测：特效合并 | 实测：甜蜜狂欢 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/candy-match-map.png" width="177" alt="糖霜庭院路线与已评星关卡"> | <img src="docs/screenshots/candy-match-double-jelly.png" width="177" alt="双层果冻用两层边框标记"> | <img src="docs/screenshots/candy-match-special.png" width="177" alt="条纹与包装炸弹清除三行三列"> | <img src="docs/screenshots/candy-match-party.png" width="177" alt="甜蜜狂欢将剩余步数兑换为特效"> |
+
+测试包括两个各六关的 Playwright 触屏流程、特效／道具专项以及 40 关解法回放。目标优先的模拟玩家不用道具可通关 40/40；偏爱高分、带随机性的模拟玩家每站各试 24 次，通过数为 24、19、17、19、19。此结果用于比较关卡，不代表真实玩家通过率。
+
+动画抽帧：[第 1 关交换](docs/screenshots/candy-match-early-swap.png) → [消除](docs/screenshots/candy-match-early-burst.png) → [掉落](docs/screenshots/candy-match-early-fall.png)；[第 31 关交换](docs/screenshots/candy-match-late-swap.png) → [消除](docs/screenshots/candy-match-late-burst.png) → [掉落](docs/screenshots/candy-match-late-fall.png)。另留有[巧克力蔓延](docs/screenshots/candy-match-spread.png)、[樱桃送达](docs/screenshots/candy-match-late-cherry.png)和[步数耗尽](docs/screenshots/candy-match-out.png)的实测图。浏览器验证使用桌面 Chromium 移动触屏视口和虚拟时钟，未测试手机真机或微信／小红书原生宿主。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
@@ -195,5 +210,7 @@ CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --tes
 设置 `SNAKE_IO_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/snake-io.browser.test.mjs` 可重拍《贪吃蛇大作战》实测图。
 
 设置 `DEEP_FISHING_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/deep-fishing.browser.test.mjs` 可重拍《深海钓鱼王》实测图。
+
+设置 `CANDY_MATCH_SCREENSHOTS=docs/screenshots` 后运行 `node --test tests/candy-match.browser.test.mjs` 可重拍《甜点消消乐》实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
