@@ -21,6 +21,7 @@
 | 深海钓鱼王 | 下钩躲鱼，收线上钩，再点击飞鱼换金币。 | [游戏入口](games/deep-fishing/index.html) |
 | 甜点消消乐 | 交换甜点、组合特效，沿糖霜王国路线完成 40 关。 | [游戏入口](games/candy-match/index.html) |
 | 合成小庄园 | 合成订单、攒星修复庄园，把旧花园变成街坊的聚会地。 | [游戏入口](games/merge-manor/index.html) |
+| 节奏喵喵 | 跟着音乐点、按、划，把每一拍接成连击。 | [游戏入口](games/beat-cat/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -197,6 +198,20 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 | <img src="docs/screenshots/merge-manor-drag.png" width="177" alt="种子吸附到相同物品所在格"> | <img src="docs/screenshots/merge-manor-merge.png" width="177" alt="种子合成幼芽，奶奶的订单可交付"> | <img src="docs/screenshots/merge-manor-repair.png" width="177" alt="门廊修好，原本的废墟变为小屋"> | <img src="docs/screenshots/merge-manor-final.png" width="177" alt="十五处景观全部修好，庄园举办庆典"> |
 
 生产逻辑模拟完成 15/15 处：首处只用开局物品；前三处累计花 14 体力；最后三处分别需 192、192、256 体力。按模拟用法，最后三处等待约 14.67、15.00、20.33 小时，全程约 77.17 小时（含自然恢复、每日奖励和宝箱；不代表真实玩家耗时）。Playwright 使用桌面 Chromium 移动触屏视口，从空白存档验证首单及整理，并从后期存档验证满盘恢复、最后两单和庆典。设置 `MERGE_MANOR_SCREENSHOTS=docs/screenshots` 运行 `node --test tests/merge-manor.browser.test.mjs` 可重拍。未验证手机真机或微信／小红书原生宿主。
+
+### 节奏喵喵
+
+四轨下落音符由点按、长按和按住后沿箭头划动组成。以 WebAudio 音频时钟同步音乐和判定线；Perfect／Great／Good 的窗口分别是 ±45／90／140 毫秒，超出则为 Miss。漏拍掉血，命中回少量血；结算显示 S／A／B／C、命中分布和全连。
+
+8 首原创程序合成曲含鼓、贝斯、和弦和旋律，覆盖流行、电子、摇摆爵士、古风五声、8-bit、Lo-fi、放克和合成波。每首有轻拍、律动、狂热三张谱面；难度越高，音符越密，分别为 24、43、69–73 个音符。完整演奏且达到 B 级可解锁下一首；每日从已解锁曲目推荐一首，最佳成绩和全连记录保存在本机。遇到蓝牙延迟可用八拍向导校准，再以 5 毫秒步进微调。切到后台自动暂停，继续时倒数三秒；长按中断可在倒数时先按回原轨。
+
+| 实测：选曲 | 实测：音符接近判定线 | 实测：击中光效 | 实测：S 级全连 |
+| --- | --- | --- | --- |
+| <img src="docs/screenshots/beat-cat-songbook.png" width="177" alt="八首曲目的选曲页与三档难度"> | <img src="docs/screenshots/beat-cat-approach.png" width="177" alt="音符下落到判定线前"> | <img src="docs/screenshots/beat-cat-hit.png" width="177" alt="Perfect、猫咪连击与轨道光点"> | <img src="docs/screenshots/beat-cat-result.png" width="177" alt="S 级全连的结算与新曲解锁"> |
+
+另有[八拍校准](docs/screenshots/beat-cat-calibration.png)和[继续倒数](docs/screenshots/beat-cat-resume.png)截图。
+
+设置 `BEAT_CAT_SCREENSHOTS=docs/screenshots`，运行 `node --test tests/beat-cat.browser.test.mjs` 可重拍触屏自查截图。未验证手机真机、微信或小红书原生宿主，也未以外部录音测量扬声器端到端延迟。
 
 ## 开发
 
