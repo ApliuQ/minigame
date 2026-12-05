@@ -13,6 +13,7 @@
 | 黑洞大胃王 | 拖着黑洞吃遍街区，或和四位对手比谁吃得最大。 | [游戏入口](games/hole-city/index.html) |
 | 方块爆爆乐 | 在八格棋盘上拼满行列，把彩色宝石寄出邮局。 | [游戏入口](games/block-blast/index.html) |
 | 喵喵奶茶铺 | 给动物街坊摇奶茶，把忙完一天的收入投入小店。 | [游戏入口](games/tea-shop/index.html) |
+| 蔬菜保卫战 | 在田埂布置蔬菜塔，别让害虫偷吃最后一篮菜。 | [游戏入口](games/veggie-defense/index.html) |
 
 克隆或下载仓库后，双击 [大厅 `index.html`](index.html) 或上表的游戏 HTML，无须安装依赖。仓库启用 GitHub Pages 后，可从 Pages 站点首页进入大厅或直接打开上表的游戏路径。当前不依赖已部署站点。
 
@@ -86,11 +87,23 @@ Playwright 使用桌面 Chromium 移动视口测试触屏拖放、清线、续�
 
 在桌面 Chromium 移动视口用 Playwright 模拟触屏并加快浏览器时钟，未在手机真机或微信／小红书原生宿主测试。
 
+### 蔬菜保卫战
+
+点空地建塔，选中塔查看射程、升级或卖出。豌豆点射、洋葱减速、辣椒群灼烧、玉米炮溅射、蘑菇贯穿破甲；注意辣椒和玉米炮打不到飞蛾。15 座菜园有独路、分岔、汇合和多入口，害虫包括快蚁、甲虫、飞蛾、分裂瓢虫、治疗蜂和虫王。查看预告后可提前出波赚金币，也可等自动开波。点击冰冻图标可全园控制，陨石需要点选落点；两项技能有冷却，支持 1×／2× 和暂停。
+
+守住菜篮按剩余生命评星：13–15 命三星，8–12 命两星，其余胜利一星。星级、关卡进度与音效开关保存在本机。平衡脚本用路径覆盖挑位，混合塔升级并按虫群释放技能；另用空阵和只种豌豆的策略对照。
+
+| 实测：建塔与射程 | 实测：陨石实战 | 实测：首关三星 |
+| --- | --- | --- |
+| <img src="docs/screenshots/veggie-defense-build.png" width="200" alt="选中空地后显示参考射程和五种蔬菜塔"> | <img src="docs/screenshots/veggie-defense-battle.png" width="200" alt="陨石落向菜园路径上的害虫"> | <img src="docs/screenshots/veggie-defense-result.png" width="200" alt="守住菜篮后的三星结算"> |
+
+在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
+
 ## 开发
 
 - [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
-- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶配方与经营，以及浏览器触控、存档、道具和同屏压力。
+- `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡，以及浏览器触控、存档、道具和同屏压力。
 
 ## 本地冒烟
 
@@ -112,6 +125,6 @@ node24=/c/hostedtoolcache/node/24.22.2/x64
 CHROMIUM_PATH='C:/devin/chrome/chrome-win64/chrome.exe' "$node24/node.exe" --test 'tests/*.test.mjs'
 ```
 
-设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots` 或 `TEA_SHOP_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
+设置 `CAT_TILE_SCREENSHOTS=docs/screenshots`、`STAR_MERGE_SCREENSHOTS=docs/screenshots`、`TINY_SURVIVOR_SCREENSHOTS=docs/screenshots`、`SCREW_JAM_SCREENSHOTS=docs/screenshots`、`HOLE_CITY_SCREENSHOTS=docs/screenshots`、`BLOCK_BLAST_SCREENSHOTS=docs/screenshots`、`TEA_SHOP_SCREENSHOTS=docs/screenshots` 或 `VEGGIE_DEFENSE_SCREENSHOTS=docs/screenshots` 后运行对应浏览器测试可重拍实测图。
 
 如需录制《萌兵割草》压力场景的 Chrome Performance trace，可设置 `TINY_SURVIVOR_TRACE` 为工作区外的 JSON 文件路径，运行 `node --test --test-name-pattern='live browser frame cadence' tests/tiny-survivor.browser.test.mjs`。trace 本身有开销，验收帧间隔请关闭该变量另测。
