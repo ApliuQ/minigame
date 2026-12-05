@@ -17,13 +17,14 @@
     line(c,[[x-r,y],[x-r*.24,y-r*.24],[x,y-r],[x+r*.24,y-r*.24],
       [x+r,y],[x+r*.24,y+r*.24],[x,y+r],[x-r*.24,y+r*.24]],color,1,true);
   }
-  function cat(c,x,y,s,tilt,accent="#ffadad") {
+  function cat(c,x,y,s,tilt,accent="#ffadad",pose=0) {
     c.save(); c.translate(x,y); c.scale(s,s);
     oval(c,0,36,46,6,"#14122866");
     c.rotate(tilt*.16);
     line(c,[[25,25],[45,22],[53,10],[50,3]],"#a2699c",9);
     oval(c,0,21,26,18,"#ffd5a9");
-    oval(c,-22,24-tilt*9,13,6,"#f4ae9e"); oval(c,23,22+tilt*9,13,6,"#f4ae9e");
+    oval(c,pose===1?-33:-22,24-tilt*9-(pose%2?23:0),13,6,"#f4ae9e");
+    oval(c,pose===2?35:23,22+tilt*9-(pose>=2?24:0),13,6,"#f4ae9e");
     line(c,[[-36,-9],[-33,-37],[-11,-22],[13,-22],[35,-37],[35,-9]],"#ffd5a9",1,true);
     line(c,[[-31,-15],[-30,-30],[-17,-20]],accent,1,true);
     line(c,[[32,-15],[32,-30],[19,-20]],accent,1,true);

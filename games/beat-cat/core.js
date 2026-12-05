@@ -1,7 +1,12 @@
 (function(g) {
   "use strict";
-  const INTRO=2.2,STEPS=96,WINDOWS=[.045,.09,.14];
+  const INTRO=2.2,STEPS=576,WINDOWS=[.045,.09,.14];
   const weights=[1,.8,.5,0],names=["Perfect","Great","Good","Miss"];
+  const sections=[
+    {bar:0,id:"intro",name:"前奏"},{bar:4,id:"verse",name:"主歌"},
+    {bar:12,id:"chorus",name:"副歌"},{bar:20,id:"break",name:"间奏"},
+    {bar:24,id:"chorus",name:"副歌再现"},{bar:33,id:"outro",name:"尾声"},
+  ];
   const songs=[
     {name:"棉花糖电台",style:"流行",bpm:104,key:60,color:"#fa9f99",wave:"triangle",swing:0,scale:[0,2,4,5,7,9,11],chords:[0,4,5,3],motif:[0,2,4,4,2,1,0,2],rhythm:"pop"},
     {name:"霓虹猫步",style:"电子",bpm:128,key:57,color:"#62dfd7",wave:"sawtooth",swing:0,scale:[0,2,3,5,7,8,10],chords:[0,5,2,6],motif:[0,4,1,6,0,4,3,2],rhythm:"house"},
@@ -13,7 +18,8 @@
     {name:"极光巡游",style:"合成波",bpm:122,key:59,color:"#92a9f6",wave:"sawtooth",swing:0,scale:[0,2,3,5,7,8,10],chords:[0,5,6,4],motif:[0,2,6,4,3,6,2,1],rhythm:"wave"},
   ];
   const beat=(song)=>60/song.bpm;
-  const at=(song,step)=>INTRO+(step+(step%2?song.swing:0))*beat(song)/2;
+  const at=(song,step)=>INTRO+(step+[0,1,2,1][step%4]*song.swing)*beat(song)/4;
+  const sectionAt=(bar)=>sections.findLast((entry)=>bar>=entry.bar)??sections[0];
   function pitch(song,degree) {
     const n=song.scale.length;
     return song.key+song.scale[(degree%n+n)%n]+12*Math.floor(degree/n);
@@ -21,42 +27,70 @@
   function sequence(song) {
     const rows=[];
     for(let i=0;i<STEPS;i++) {
-      const bar=Math.floor(i/8),k=i%8,root=song.chords[bar%4];
+      const bar=Math.floor(i/16),k=Math.floor(i%16/2),section=sectionAt(bar);
+      const root=song.chords[(bar+(section.id==="break"?2:0))%4];
       const phrase=bar%4===3?[0,1,0,-1,0,2,1,0][k]:0;
-      const degree=song.motif[(k+(bar%3===2?2:0))%8]+phrase+root;
-      rows.push({i,time:at(song,i),lead:pitch(song,degree),degree,
+      const shift=section.id==="chorus"?2:section.id==="break"?4:0;
+      const degree=song.motif[(k+shift+(bar%3===2?2:0))%8]+phrase+root+(i%2?1:0);
+      const register=section.id==="chorus"&&k>=4?12:section.id==="outro"?-12:0;
+      rows.push({i,time:at(song,i),lead:pitch(song,degree)+register,degree,section:section.id,
         bass:pitch(song,root+(k===5?4:k===7?2:0))-24,
         chord:[0,2,4,song.rhythm==="swing"?6:8].map((d)=>pitch(song,root+d)-12)});
     }
     return rows;
   }
   function chart(song,difficulty) {
-    const notes=[];
-    const spacing=[4,2,1][difficulty],period=beat(song),rows=sequence(song);
-    let available=0,prior=-1;
+    const notes=[],rows=sequence(song),period=beat(song);
+    const available=[0,0];
+    let turn=0;
+    function add(row,side,kind) {
+      const lane=side*2+(row.degree+Math.floor(row.i/16)+Math.floor(row.i/2))%2;
+      const end=kind==="hold"?row.time+period*(difficulty===2?1.32:.82):row.time;
+      const direction=lane%2?-1:1;
+      notes.push({lane,time:row.time,kind,end,direction,step:row.i,status:"pending"});
+      available[side]=end+(kind==="hold"?.065:kind==="slide"?.26:.13);
+    }
     for(const row of rows) {
-      const {i,time,degree}=row,bar=Math.floor(i/8),step=i%8;
-      if(i%spacing||(difficulty===2&&(bar+step)%9===7)||time<available-1e-8) continue;
-      let lane=(degree+bar+i/spacing)%4;
-      if(lane===prior&&notes.length%3!==0) lane=(lane+1)%4;
-      const kind=notes.length%[8,9,11][difficulty]===3?"hold":
-        notes.length%[7,8,10][difficulty]===5?"slide":"tap";
-      const direction=lane===0?1:lane===3?-1:((row.degree+bar)%2?1:-1);
-      const end=kind==="hold"?time+period*.82:time;
-      notes.push({lane,time,kind,end,direction,step:i,status:"pending"});
-      available=end+(kind==="hold"?.22:kind==="slide"?.31:.15);
-      prior=kind==="slide"?lane+direction:lane;
+      const {i,time,section}=row,bar=Math.floor(i/16),step=i%16;
+      const quiet=section==="intro"||section==="break"||section==="outro";
+      const chorus=section==="chorus";
+      const pattern=difficulty===0?(quiet?[0,8]:[0,6,12]):difficulty===1?
+        (quiet?[0,4,8,12,14]:[0,2,5,8,11,14]):quiet?[0,2,4,6,8,10,12,14]:
+          chorus?(song.bpm>=122?[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14]:
+            [0,1,2,4,5,6,8,9,10,12,13,14]):[0,2,3,4,6,8,10,11,12,14];
+      if(!pattern.includes(step)) continue;
+      if(difficulty<2) {
+        if(time<Math.max(...available)-1e-8) continue;
+        add(row,turn++%2,step===0&&bar%4===1?"hold":step===8&&bar%4===2||step===12&&bar%4===0?"slide":"tap");
+      } else {
+        const ready=[turn,1-turn].filter((side)=>time>=available[side]-1e-8);
+        if(!ready.length) continue;
+        const chord=ready.length===2&&!quiet&&(step===0||chorus&&step===8);
+        if(chord) {
+          add(row,0,"tap"); add(row,1,"tap");
+        } else {
+          const side=ready[0];
+          const kind=(step===4&&!quiet||step===8&&quiet&&bar%2===0)?"hold":
+            (step===10&&bar%2===1||step===14&&chorus&&bar%3===0)?"slide":"tap";
+          add(row,side,kind); turn=1-side;
+        }
+      }
     }
     return notes;
   }
-  function verify(notes,song) {
+  function verify(notes,song,difficulty) {
+    const free=[0,0];
     let last=-Infinity;
     return notes.every((n)=>{
+      const side=Math.floor(n.lane/2);
       const valid=Number.isInteger(n.lane)&&n.lane>=0&&n.lane<4&&
+        Number.isInteger(n.step)&&n.step>=0&&n.step<STEPS&&["tap","hold","slide"].includes(n.kind)&&
         Math.abs(n.time-at(song,n.step))<1e-8&&n.end>=n.time&&n.time>=last-1e-8&&
-        (n.kind!=="slide"||Math.abs(n.direction)===1&&n.lane+n.direction>=0&&n.lane+n.direction<4)&&
+        n.time>=(difficulty===2?free[side]:Math.max(...free))-1e-8&&
+        (n.kind!=="slide"||Math.abs(n.direction)===1&&Math.floor((n.lane+n.direction)/2)===side)&&
         (n.kind!=="hold"||n.end-n.time>=.30)&&n.end<at(song,STEPS+1);
-      last=n.end+(n.kind==="hold"?.22:n.kind==="slide"?.31:.15);
+      free[side]=n.end+(n.kind==="hold"?.065:n.kind==="slide"?.26:.13);
+      last=n.time;
       return valid;
     });
   }
@@ -67,18 +101,27 @@
   }
   function create(song,difficulty) {
     return {song,difficulty,notes:chart(song,difficulty),hp:100,combo:0,best:0,total:0,
-      counts:[0,0,0,0],events:[],end:at(song,STEPS+2),status:"play"};
+      counts:[0,0,0,0],events:[],timing:{early:0,on:0,late:0,sum:0,absolute:0},
+      end:at(song,STEPS+2),status:"play"};
   }
   const score=(run)=>Math.round(1e6*run.total/run.notes.length);
+  function stats(run) {
+    const {early,on,late,sum,absolute}=run.timing,n=early+on+late;
+    return {accuracy:run.total/run.notes.length*100,early,on,late,
+      bias:n?sum/n*1000:null,absolute:n?absolute/n*1000:null};
+  }
   function judge(run,n,i) {
     if(n.status==="done") return;
     n.status="done"; n.grade=i; run.counts[i]++; run.total+=weights[i];
-    run.events.push({type:names[i],lane:n.lane,kind:n.kind});
     if(i===3) { run.combo=0; run.hp=Math.max(0,run.hp-11); }
     else {
       run.combo++; run.best=Math.max(run.best,run.combo);
       run.hp=Math.min(100,run.hp+(i===0?2:1));
+      const t=run.timing,d=n.delta;
+      if(d<-.012) t.early++; else if(d>.012) t.late++; else t.on++;
+      t.sum+=d; t.absolute+=Math.abs(d);
     }
+    run.events.push({type:names[i],lane:n.lane,kind:n.kind,combo:run.combo});
   }
   function advance(run,t) {
     if(run.status!=="play") return;
@@ -99,9 +142,17 @@
     if(run.status!=="play") return null;
     const held=regrip(run,lane,id);
     if(held) return held;
-    const n=run.notes.find((n)=>n.status==="pending"&&n.lane===lane&&judgment(t-n.time)<3);
+    let n=null,distance=Infinity;
+    for(const candidate of run.notes) {
+      if(candidate.time>t+WINDOWS[2]) break;
+      const delta=Math.abs(t-candidate.time);
+      if(candidate.status==="pending"&&candidate.lane===lane&&delta<distance&&judgment(delta)<3) {
+        n=candidate; distance=delta;
+      }
+    }
     if(!n) return null;
-    const i=judgment(t-n.time);
+    n.delta=t-n.time;
+    const i=judgment(n.delta);
     if(n.kind==="tap") judge(run,n,i);
     else { n.status="active"; n.head=i; n.finger=id; }
     return n;
@@ -137,6 +188,6 @@
     return Math.round(Math.max(-180,Math.min(180,median*1000)));
   }
   const recommendation=(day,count=songs.length)=>((day%count)+count)%count;
-  g.BeatCat={INTRO,STEPS,WINDOWS,names,songs,beat,at,sequence,chart,verify,gradeFor,create,
-    judgment,score,advance,press,regrip,slide,release,interrupt,calibration,recommendation};
+  g.BeatCat={INTRO,STEPS,WINDOWS,names,songs,beat,at,sectionAt,sequence,chart,verify,gradeFor,create,
+    judgment,score,stats,advance,press,regrip,slide,release,interrupt,calibration,recommendation};
 })(globalThis);

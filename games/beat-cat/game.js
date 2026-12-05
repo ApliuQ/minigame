@@ -21,6 +21,7 @@
   };
   let screen="home",selected=0,difficulty=0,buttons=[],frame=null,pressing=null,ctxAudio,synth,busy=false;
   let run=null,start=0,position=0,resumeEnd=0,flash=[],verdict=null,cal=null,report=null,note="",until=0;
+  let dance=0,milestone=null;
   const fingers=new Map();
   const save=()=>{ try { localStorage.setItem(key,JSON.stringify(s)); } catch {} };
   const paint=()=>{ if(frame===null&&!document.hidden) frame=requestAnimationFrame(draw); };
@@ -61,7 +62,7 @@
   }
   function begin() {
     withAudio(()=>{
-      run=B.create(song(),difficulty); report=null; verdict=null; flash=[]; until=0;
+      run=B.create(song(),difficulty); report=null; verdict=null; flash=[]; until=0; dance=0; milestone=null;
       start=synth.play(song(),0); go("play"); sr.textContent=`${song().name} · 准备`;
     });
   }
@@ -87,7 +88,7 @@
     }
     const unlock=run.status==="finished"&&score>=680000&&selected===s.unlocked-1&&s.unlocked<B.songs.length;
     if(unlock) s.unlocked++;
-    report={score,grade,full,unlock};
+    report={score,grade,full,unlock,...B.stats(run)};
     synth.stop(); save(); go("result");
     sr.textContent=`${grade} 评级 · ${score} 分${full?" · 全连":""}`;
   }
@@ -146,13 +147,17 @@
     button("start",20,661,350,50,"开始演奏",begin,song().color,"#291e3d",20);
     button("lobby",100,744,190,39,"返回游戏大厅",()=>{ location.href="../../index.html"; });
   }
-  function hud() {
+  function hud(t) {
     text(`${song().name}  /  ${tiers[difficulty]}`,21,31,14,cream,"left",800,290);
     text(displayScore(B.score(run)),20,68,32);
     const width=242;
     box(20,103,width,10,5,"#4d375c");
     if(run.hp) box(20,103,width*run.hp/100,10,5,run.hp<28?pink:cyan);
     text(`HP ${run.hp}`,274,108,10,muted);
+    const section=B.sectionAt(Math.floor((t-B.INTRO)/(4*B.beat(song()))));
+    text(section.name,21,128,11,song().color);
+    box(83,125,213,5,2,"#4d375c");
+    if(t>0) box(83,125,213*Math.min(1,t/run.end),5,2,song().color);
     button("pause",323,42,46,44,"Ⅱ",pause,"#44335f",cream,20);
   }
   function tile(n,t) {
@@ -176,10 +181,18 @@
     else A.star(ctx,x,y,5,"#fff4eb");
   }
   function field(t,now) {
-    hud();
+    hud(t);
     const phase=(t-B.INTRO)/B.beat(song()),pulse=t<B.INTRO?0:1-(phase-Math.floor(phase));
     const bounce=reduced.matches?0:Math.sin(phase*Math.PI)*Math.min(run.combo/12,1)*12;
-    A.cat(ctx,196,185-bounce,1+.08*Math.min(run.combo/20,1),bounce*.068,song().color);
+    A.cat(ctx,196,185-bounce,1+.08*Math.min(run.combo/50,1),bounce*.068,song().color,dance);
+    if(milestone&&now-milestone.at<1050) {
+      const age=(now-milestone.at)/1050;
+      text(`${milestone.combo} 连击!`,73,207,18,gold,"center",900,95);
+      if(!reduced.matches) for(let j=0;j<7;j++) {
+        const a=j*Math.PI*2/7;
+        A.star(ctx,196+Math.cos(a)*(50+age*30),177+Math.sin(a)*(25+age*20),5*(1-age),gold);
+      }
+    }
     if(run.combo>1) {
       text(run.combo,311,175,29,gold,"center",900);
       text("COMBO",311,201,9,gold,"center",900);
@@ -192,14 +205,37 @@
       A.line(ctx,[[x,TOP],[x,736]],"#69557f",1);
       const spark=flash[lane],age=spark?(now-spark.at)/385:1;
       if(age<1&&!reduced.matches) {
-        box(x,TOP,LANE,476,0,(spark.miss?pink:colors[lane])+Math.round((1-age)*50).toString(16).padStart(2,"0"));
-        for(let j=0;j<6;j++) A.star(ctx,center(lane)+(j-2.5)*(9+12*age),LINE-(j%3)*13-45*age,
-          (1-age)*6,cream);
+        if(spark.type==="Miss") {
+          if(age<.5) box(x,TOP,LANE,476,0,`rgba(255,62,87,${.27*(1-2*age)})`);
+        } else {
+          const beam=ctx.createLinearGradient(0,LINE-184,0,LINE);
+          beam.addColorStop(0,colors[lane]+"00");
+          beam.addColorStop(1,colors[lane]+Math.round((1-age)*175).toString(16).padStart(2,"0"));
+          box(x+7,LINE-184,LANE-14,187,13,beam);
+          if(spark.type==="Perfect") {
+            ctx.save(); ctx.globalAlpha=1-age;
+            ctx.beginPath(); ctx.ellipse(center(lane),LINE,8+38*age,4+20*age,0,0,Math.PI*2);
+            ctx.lineWidth=3; ctx.strokeStyle=cream; ctx.stroke(); ctx.restore();
+          }
+          for(let j=0;j<6;j++) A.star(ctx,center(lane)+(j-2.5)*(9+12*age),LINE-(j%3)*13-45*age,
+            (1-age)*6,cream);
+        }
+      } else if(age<.5&&spark.type==="Miss") {
+        box(x+2,LINE-8,LANE-4,18,4,null,pink,2);
       }
     }
     for(let i=Math.max(0,Math.floor(phase));i<Math.ceil(phase+4);i++) {
       const y=LINE-(B.INTRO+i*B.beat(song())-t)*SPEED;
       if(y>=TOP&&y<LINE) A.line(ctx,[[X,y],[W-X,y]],i%4===0?"#78608a":"#473b5c",1);
+    }
+    for(let i=0;i<run.notes.length;i++) {
+      const n=run.notes[i],next=run.notes[i+1];
+      if(n.status==="done") continue;
+      if(n.time>t+(LINE-TOP+35)/SPEED) break;
+      if(next?.time===n.time&&next.status!=="done") {
+        const y=LINE-(n.time-t)*SPEED;
+        A.line(ctx,[[center(n.lane),y],[center(next.lane),y]],"#f9dd8a",4);
+      }
     }
     for(const n of run.notes) {
       if(n.status==="done") continue;
@@ -213,7 +249,8 @@
       box(121,220,148,30,10,"#241a39");
       mid(verdict.type,235,18,verdict.type==="Miss"?pink:gold,900);
     } else if(t<.78) mid("跟拍：音符到达判定线时触碰",235,14,muted);
-    mid("♦ 点按    ━ 长按到尾端    → ← 按住沿箭头划",771,13,muted);
+    mid(difficulty===2?"金线相连需双指同按 · 长按时另一指继续点拍":
+      "♦ 点按    ━ 长按到尾端    → ← 按住沿箭头划",771,13,muted);
     if(run.notes.some((n)=>n.status==="active"&&n.kind==="hold"&&n.finger===null))
       mid("暂停前的长按：按回原轨继续",796,12,gold);
   }
@@ -254,17 +291,24 @@
     button("close",38,677,315,46,"返回选曲",leave);
   }
   function result() {
-    box(20,155,350,408,24,"#3c2b50","#8e719c",2);
-    mid(run.status==="failed"?"演奏中断":"演奏结束",188,16,muted);
-    mid(report.grade,257,73,gold,950);
-    mid(`${song().name} · ${tiers[difficulty]}`,320,15);
-    mid(displayScore(report.score),365,32);
-    mid(report.full?"FULL COMBO  /  全连":`最长 ${run.best} 连击`,401,15,report.full?cyan:muted);
+    box(20,123,350,452,24,"#3c2b50","#8e719c",2);
+    mid(run.status==="failed"?"演奏中断":"演奏结束",153,16,muted);
+    mid(report.grade,211,65,gold,950);
+    mid(`${song().name} · ${tiers[difficulty]}`,265,15);
+    mid(displayScore(report.score),304,32);
+    mid(`准确率 ${report.accuracy.toFixed(2)}%  ·  最大连击 ${run.best}${report.full?"  ·  全连":""}`,
+      339,13,report.full?cyan:cream);
     B.names.forEach((name,i)=>{
-      text(name,51+(i%2)*162,442+Math.floor(i/2)*32,13,i===3?pink:cream);
-      text(run.counts[i],169+(i%2)*162,442+Math.floor(i/2)*32,14,muted,"right");
+      text(name,51+(i%2)*162,374+Math.floor(i/2)*29,13,i===3?pink:cream);
+      text(run.counts[i],169+(i%2)*162,374+Math.floor(i/2)*29,14,muted,"right");
     });
-    if(report.unlock) mid(`已解锁 · ${B.songs[s.unlocked-1].name}`,523,14,cyan);
+    A.line(ctx,[[43,427],[347,427]],"#81688d",1);
+    mid(`偏早 ${report.early}  /  对拍 ${report.on}  /  偏晚 ${report.late}`,452,14,muted);
+    const bias=report.bias===null?"—":`${report.bias>=0?"+":""}${report.bias.toFixed(1)} ms`;
+    const absolute=report.absolute===null?"—":`${report.absolute.toFixed(1)} ms`;
+    mid(`平均偏差 ${bias}  ·  平均绝对偏差 ${absolute}`,480,12,cream);
+    mid("仅统计命中起拍 · ±12 ms 为对拍 · 正值偏晚",505,11,muted);
+    if(report.unlock) mid(`已解锁 · ${B.songs[s.unlocked-1].name}`,546,14,cyan);
     button("retry",21,596,348,49,"再演奏一次",begin,song().color,"#291e3d",16);
     button("back",21,663,348,45,"返回选曲",leave);
   }
@@ -276,8 +320,10 @@
     if(screen!=="play") return;
     B.advance(run,songTime());
     for(const evt of run.events.splice(0)) {
-      verdict={...evt,at:now}; flash[evt.lane]={at:now,miss:evt.type==="Miss"};
-      sr.textContent=`${evt.type} · ${run.combo} 连击`;
+      verdict={...evt,at:now}; flash[evt.lane]=verdict;
+      const stage=[50,100,200].indexOf(evt.combo)+1;
+      if(stage) { dance=stage; milestone={combo:evt.combo,at:now}; }
+      sr.textContent=`${evt.type} · ${evt.combo} 连击`;
     }
     if(run.status!=="play") settle();
   }

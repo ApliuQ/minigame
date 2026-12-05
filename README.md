@@ -201,15 +201,17 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 
 ### 节奏喵喵
 
-四轨下落音符由点按、长按和按住后沿箭头划动组成。以 WebAudio 音频时钟同步音乐和判定线；Perfect／Great／Good 的窗口分别是 ±45／90／140 毫秒，超出则为 Miss。漏拍掉血，命中回少量血；结算显示 S／A／B／C、命中分布和全连。
+四轨下落音符有点按、长按和按住后沿箭头划动。狂热档的金线双押需要两指同按，也会要求一指按住长音符，另一指连续点拍。判定线以 WebAudio 音频时钟同步；Perfect／Great／Good 窗口为 ±45／90／140 毫秒，超出为 Miss。命中亮起对应轨道的光柱，Perfect 有冲击环，Miss 短暂红闪；猫咪在 50／100／200 连击时换舞姿。
 
-8 首原创程序合成曲含鼓、贝斯、和弦和旋律，覆盖流行、电子、摇摆爵士、古风五声、8-bit、Lo-fi、放克和合成波。每首有轻拍、律动、狂热三张谱面；难度越高，音符越密，分别为 24、43、69–73 个音符。完整演奏且达到 B 级可解锁下一首；每日从已解锁曲目推荐一首，最佳成绩和全连记录保存在本机。遇到蓝牙延迟可用八拍向导校准，再以 5 毫秒步进微调。切到后台自动暂停，继续时倒数三秒；长按中断可在倒数时先按回原轨。
+8 首合成曲约 **65–94 秒**，有前奏、主歌、副歌、间奏、副歌再现与尾声，编曲按段改变鼓组、贝斯、和弦与旋律。风格覆盖流行、电子、摇摆爵士、古风五声、8-bit、Lo-fi、放克和合成波。轻拍、律动、狂热三档分别为 **97、197–199、385–397** 个音符。前奏、间奏和尾声把密度降下来；双押与长按叠点集中在主歌和副歌。
+
+结算列出 S／A／B／C、四类判定计数、加权准确率、最大连击和全连，以及成功命中的偏早／对拍／偏晚次数、带方向的平均偏差和平均绝对偏差。按键起拍在 ±12 毫秒内算对拍，正值表示偏晚；可用八拍校准向导或以 5 毫秒步进微调。完整演奏且达到 B 级可解锁下一首；每日从已解锁曲目推荐一首，记录保存在本机。后台自动暂停，恢复倒数三秒；长按中断可在倒数时先按回原轨。
 
 | 实测：选曲 | 实测：音符接近判定线 | 实测：击中光效 | 实测：S 级全连 |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/beat-cat-songbook.png" width="177" alt="八首曲目的选曲页与三档难度"> | <img src="docs/screenshots/beat-cat-approach.png" width="177" alt="音符下落到判定线前"> | <img src="docs/screenshots/beat-cat-hit.png" width="177" alt="Perfect、猫咪连击与轨道光点"> | <img src="docs/screenshots/beat-cat-result.png" width="177" alt="S 级全连的结算与新曲解锁"> |
 
-另有[八拍校准](docs/screenshots/beat-cat-calibration.png)和[继续倒数](docs/screenshots/beat-cat-resume.png)截图。
+另有[困难档双押](docs/screenshots/beat-cat-hard-chord.png)、[连击里程碑](docs/screenshots/beat-cat-hard-milestone.png)、[困难档结算](docs/screenshots/beat-cat-hard-result.png)、[八拍校准](docs/screenshots/beat-cat-calibration.png)和[继续倒数](docs/screenshots/beat-cat-resume.png)截图。
 
 设置 `BEAT_CAT_SCREENSHOTS=docs/screenshots`，运行 `node --test tests/beat-cat.browser.test.mjs` 可重拍触屏自查截图。未验证手机真机、微信或小红书原生宿主，也未以外部录音测量扬声器端到端延迟。
 
