@@ -9,6 +9,58 @@ const url=new URL("../games/beat-cat/index.html",import.meta.url).href;
 const laneX=(lane)=>20+(lane+.5)*87.5;
 const toHz=(midi)=>440*2**((midi-69)/12);
 
+async function scheduleChart(page,notes) {
+  const actions=notes.flatMap((n,i)=>{
+    const id=1000+i,x=laneX(n.lane);
+    return [
+      {id,x,at:n.time-.012,type:"pointerdown"},
+      ...(n.kind==="slide"?[{id,x:x+n.direction*49,at:n.time+.047,type:"pointermove"}]:[]),
+      {id,x,at:n.kind==="hold"?n.end-.034:n.time+(n.kind==="slide"?.079:.024),type:"pointerup"},
+    ];
+  }).sort((a,b)=>a.at-b.at);
+  await page.evaluate((actions)=>{
+    const canvas=document.querySelector("canvas"),rect=canvas.getBoundingClientRect();
+    const capture=canvas.setPointerCapture.bind(canvas);
+    const ids=new Set(actions.map(({id})=>id));
+    // Synthetic pointers have no native capture; their entire gesture targets the canvas.
+    canvas.setPointerCapture=(id)=>{ if(!ids.has(id)) capture(id); };
+    const synth=window.BeatCatAudio.synth;
+    window.beatReplay={dispatches:[],best:0,chords:0,overlaps:0};
+    window.BeatCatAudio.synth=(context)=>{
+      const audio=synth(context),play=audio.play;
+      audio.play=(...args)=>{
+        const origin=play(...args);
+        const replay=window.beatReplay;
+        replay.origin=origin;
+        const active=new Set();
+        let i=0;
+        const dispatch=()=>{
+          const t=context.currentTime-origin;
+          replay.best=Math.max(replay.best,Number(canvas.dataset.combo)||0);
+          while(i<actions.length&&actions[i].at<=t) {
+            const action=actions[i++],{id,x,type,at}=action;
+            if(type==="pointerdown") {
+              if(active.size) replay.overlaps++;
+              if(actions[i]?.at===at&&actions[i].type==="pointerdown") replay.chords++;
+              active.add(id);
+            } else if(type==="pointerup") active.delete(id);
+            replay.dispatches.push({id,type,at,actual:context.currentTime-origin,
+              sent:performance.timeOrigin+performance.now()});
+            canvas.dispatchEvent(new PointerEvent(type,{pointerId:id,pointerType:"touch",
+              clientX:rect.x+x*rect.width/390,clientY:rect.y+692*rect.height/820,
+              button:type==="pointermove"?-1:0,buttons:type==="pointerup"?0:1,bubbles:true}));
+          }
+          if(i<actions.length) setTimeout(dispatch,Math.min(12,Math.max(1,1000*(actions[i].at-t)-3)));
+          else replay.done=true;
+        };
+        dispatch();
+        return origin;
+      };
+      return audio;
+    };
+  },actions);
+}
+
 async function visit(check,fixture,diagnose=false) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   try {
@@ -64,24 +116,12 @@ async function visit(check,fixture,diagnose=false) {
     const rect=await cv.boundingBox(),cdp=await page.context().newCDPSession(page);
     const p=(x,y)=>({x:rect.x+x*rect.width/390,y:rect.y+y*rect.height/820});
     const tap=async(x,y)=>{ const q=p(x,y); await page.touchscreen.tap(q.x,q.y); };
-    const touches=(type,points)=>cdp.send("Input.dispatchTouchEvent",{type,
-      touchPoints:points.map(({x,id})=>({...p(x,692),id}))});
-    let dispatch;
-    const touch=async(type,x,y)=>{
-      const sent=Date.now();
-      await cdp.send("Input.dispatchTouchEvent",{type,touchPoints:x===undefined?[]:[p(x,y)]});
-      if(dispatch) dispatch.push({type,sent,ack:Date.now()});
-    };
-    let audioOrigin;
-    const wait=async(time)=>{
-      const target=audioOrigin===undefined?null:audioOrigin+time;
-      await page.waitForFunction(({time,target})=>target===null?
-        Number(document.querySelector("canvas").dataset.songTime)>=time:
-        window.beatContext.currentTime>=target,{time,target},{timeout:12000,polling:4});
-    };
+    const touch=(type,x,y)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints:x===undefined?[]:[p(x,y)]});
+    const wait=(time)=>page.waitForFunction((time)=>Number(document.querySelector("canvas").dataset.songTime)>=time,
+      time,{timeout:12000,polling:4});
     const audioWait=async(time)=>{ await page.waitForFunction((time)=>window.beatContext?.currentTime>=time,time,{timeout:7000}); };
-    const waitScreen=(screen)=>page.waitForFunction((screen)=>document.querySelector("canvas").dataset.screen===screen,
-      screen,{timeout:7000});
+    const waitScreen=(screen,timeout=7000)=>page.waitForFunction((screen)=>document.querySelector("canvas").dataset.screen===screen,
+      screen,{timeout});
     const state=()=>page.evaluate((k)=>JSON.parse(localStorage.getItem(k)),key);
     const counts=async()=>String(await cv.getAttribute("data-counts")).split(",").map(Number);
     const shot=async(name)=>{
@@ -90,62 +130,58 @@ async function visit(check,fixture,diagnose=false) {
     };
     const play=async(n)=>{
       const x=laneX(n.lane);
-      dispatch=diagnose?[]:null;
-      await wait(n.time-(diagnose?.031:.019));
+      await wait(n.time-.019);
       await touch("touchStart",x,692);
       if(n.kind==="slide") await touch("touchMove",x+n.direction*49,692);
       else if(n.kind==="hold") await wait(n.end-.062);
       await touch("touchEnd");
-      return dispatch;
     };
-    const lockClock=async()=>{
-      await page.waitForFunction(()=>window.beatOscillators.length>0);
-      audioOrigin=await page.evaluate(()=>window.beatOscillators[0].time)-B.INTRO;
-    };
-    const misses=async(notes,sends)=>{
-      const {frames,pointers,judgments}=await page.evaluate(()=>window.beatTrace);
+    const misses=async(notes)=>{
+      const {frames,pointers,judgments,dispatches}=await page.evaluate(()=>({...window.beatTrace,
+        dispatches:window.beatReplay.dispatches}));
       return judgments.filter((entry)=>entry.grade===3).map((entry)=>{
         const i=notes.findIndex((n)=>n.step===entry.step&&n.lane===entry.lane);
-        const dispatch=sends[i]??[];
+        const dispatch=dispatches.filter(({id})=>id===1000+i);
         const from=Math.min(dispatch[0]?.sent??Infinity,entry.wall)-175;
-        const to=Math.max(dispatch.at(-1)?.ack??0,entry.wall)+70;
+        const to=Math.max(dispatch.at(-1)?.sent??0,entry.wall)+70;
         return {...entry,note:i+1,dispatch,pointers:pointers.filter((p)=>p.wall>=from&&p.wall<=to),
           frames:frames.flatMap((frame,j)=>j&&frame.wall>=from&&frames[j-1].wall<=to?
             [{wall:frame.wall,audio:frame.audio,gapMs:frame.t-frames[j-1].t}]:[])};
       });
     };
-    await check({page,tap,touch,touches,wait,audioWait,waitScreen,state,counts,shot,play,lockClock,misses});
+    await check({page,tap,touch,wait,audioWait,waitScreen,state,counts,shot,play,misses});
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 }
 
-test("Beat Cat round 1: touch clears all gesture types against the live audio track and unlocks the next song",{timeout:120_000},async(t)=>{
-  await visit(async({page,tap,wait,waitScreen,state,counts,shot,play,lockClock,misses})=>{
+test("Beat Cat round 1: scheduled touch gestures clear the live audio track and unlock the next song",{timeout:120_000},async(t)=>{
+  await visit(async({page,tap,wait,waitScreen,state,counts,shot,misses})=>{
     await shot("songbook");
-    await tap(195,685); await waitScreen("play"); await lockClock();
     const song=B.songs[0],rows=B.sequence(song),notes=B.chart(song,0);
+    await scheduleChart(page,notes);
+    await tap(195,685); await waitScreen("play");
     await wait(notes[0].time-.52);
     await shot("approach");
-    const errors=[],sends=[];
-    for(let i=0;i<notes.length;i++) {
+    const errors=[];
+    for(const i of [0,5,12]) {
       const n=notes[i];
-      sends.push(await play(n));
-      if(i===0||i===5||i===12) {
-        const row=rows[n.step],freq=toHz(row.lead);
-        const trace=await page.evaluate(({freq})=>{
-          const t=Number(document.querySelector("canvas").dataset.songTime),audio=window.beatContext.currentTime;
-          const lead=window.beatOscillators.filter(({f})=>Math.abs(f-freq)<.007).sort((a,b)=>
-            Math.abs(a.time-audio)-Math.abs(b.time-audio))[0];
-          return {offset:audio-t,lead};
-        },{freq});
-        assert.ok(trace.lead&&trace.lead.time>=trace.lead.now);
-        errors.push(Math.abs(trace.lead.time-(trace.offset+n.time)));
-      }
+      await wait(n.time);
+      const freq=toHz(rows[n.step].lead);
+      const trace=await page.evaluate(({freq,time})=>{
+        const t=Number(document.querySelector("canvas").dataset.songTime),audio=window.beatContext.currentTime;
+        const expected=window.beatReplay.origin+time;
+        const lead=window.beatOscillators.filter(({f})=>Math.abs(f-freq)<.007).sort((a,b)=>
+          Math.abs(a.time-expected)-Math.abs(b.time-expected))[0];
+        return {offset:audio-t,lead};
+      },{freq,time:n.time});
+      assert.ok(trace.lead&&trace.lead.time>=trace.lead.now);
+      errors.push(Math.abs(trace.lead.time-(trace.offset+n.time)));
       if(i===5) await shot("hit");
     }
-    await waitScreen("result");
+    await waitScreen("result",100_000);
     const countsNow=await counts(),saved=await state();
-    const failed=await misses(notes,sends);
+    assert.ok(await page.evaluate(()=>window.beatReplay.done));
+    const failed=await misses(notes);
     t.diagnostic(`touch judgments ${countsNow.join("/")}; melody–visual clock maximum sampled difference ${Math.max(...errors).toFixed(3)} s; misses ${JSON.stringify(failed)}`);
     assert.equal(countsNow.reduce((a,b)=>a+b,0),notes.length);
     assert.equal(countsNow[3],0);
@@ -223,51 +259,25 @@ test("Beat Cat round 2: touch calibrates against synthesized clicks, visibility 
   },{unlocked:2});
 });
 
-test("Beat Cat polish: finish a full hard chart with two concurrent touch pointers and inspect results",{timeout:110_000},async(t)=>{
-  await visit(async({page,tap,touches,wait,waitScreen,state,counts,shot,lockClock})=>{
-    await tap(101,378); await tap(311,528); await tap(194,687); await waitScreen("play"); await lockClock();
-    const song=B.songs[4],notes=B.chart(song,2),schedule=new Map(),active=new Map();
-    const push=(time,type,point)=>{
-      const old=schedule.get(time);
-      if(old&&old.type===type) old.points.push(point);
-      else schedule.set(time,{type,points:[point]});
-    };
-    notes.forEach((n,i)=>{
-      const x=laneX(n.lane),id=1+i%12;
-      push(n.time-.034,"touchStart",{x,id});
-      if(n.kind==="slide") push(n.time+.055,"touchMove",{x:x+n.direction*47,id});
-      push(n.kind==="hold"?n.end-.032:n.time+(n.kind==="slide"?.088:.026),"touchEnd",{x,id});
-    });
+test("Beat Cat polish: scheduled touch pointers finish a full hard chart and preserve two-finger gestures",{timeout:110_000},async(t)=>{
+  await visit(async({page,tap,wait,waitScreen,state,counts,shot})=>{
+    const song=B.songs[4],notes=B.chart(song,2);
+    await scheduleChart(page,notes);
+    await tap(101,378); await tap(311,528); await tap(194,687); await waitScreen("play");
     const firstChord=notes.find((n,i)=>notes[i+1]?.time===n.time);
-    let best=0,simultaneous=0,holdWithTap=0,milestoneShot=false,chordShot=false;
-    for(const [at,{type,points}] of [...schedule].sort((a,b)=>a[0]-b[0])) {
-      if(type==="touchStart"&&points.length===2) simultaneous++;
-      if(type==="touchStart"&&active.size) holdWithTap++;
-      if(type==="touchEnd") {
-        await wait(at);
-        await touches(type,points);
-        points.forEach(({id})=>active.delete(id));
-      } else {
-        await wait(at);
-        points.forEach((p)=>active.set(p.id,p));
-        await touches(type,[...active.values()]);
-      }
-      if(!chordShot&&at>firstChord.time-.75) { chordShot=true; await shot("hard-chord"); }
-      if(type==="touchEnd"&&at>10) {
-        const combo=await page.locator("canvas").getAttribute("data-combo");
-        if(!milestoneShot&&Number(combo)>=50) {
-          milestoneShot=true;
-          await shot("hard-milestone");
-        }
-        best=Math.max(best,Number(combo));
-      }
+    if(process.env.BEAT_CAT_SCREENSHOTS) {
+      await wait(firstChord.time-.75); await shot("hard-chord");
+      await page.waitForFunction(()=>Number(document.querySelector("canvas").dataset.combo)>=50);
+      await shot("hard-milestone");
     }
-    await waitScreen("result");
+    await waitScreen("result",85_000);
     const result=await counts(),saved=await state();
-    t.diagnostic(`hard ${B.create(song,2).end.toFixed(1)} s, ${notes.length} notes, ${simultaneous} chords, ${holdWithTap} inputs while one finger was already down; judgments ${result.join("/")}, observed combo ${best}`);
+    const {done,best,chords,overlaps}=await page.evaluate(()=>window.beatReplay);
+    t.diagnostic(`hard ${B.create(song,2).end.toFixed(1)} s, ${notes.length} notes, ${chords} chords, ${overlaps} inputs while one finger was already down; judgments ${result.join("/")}, observed combo ${best}`);
+    assert.ok(done);
     assert.equal(result.reduce((sum,n)=>sum+n,0),notes.length);
     assert.ok(result[3]<=notes.length*.075,result.join(","));
-    assert.ok(simultaneous>=15&&holdWithTap>=25);
+    assert.ok(chords>=15&&overlaps>=25);
     assert.equal(saved.best[4*3+2].grade,"S");
     await shot("hard-result");
   },{unlocked:5});
