@@ -188,7 +188,11 @@
       c.globalAlpha=1;
     }
     if (selected>=0&&!active) box(xx(selected)-20,yy(selected)-20,40,40,8,null,"#fff6c6");
-    if (!active&&!modal&&run.hint&&now-idle>=5000) {
+    if (!active&&!modal&&pointer?.i>=0) {
+      box(xx(pointer.i)-20,yy(pointer.i)-20,40,40,8,null,"#fff6c6");
+      if (pointer.to>=0) box(xx(pointer.to)-19,yy(pointer.to)-19,38,38,8,"#fff1ba40","#fff1ba");
+    }
+    if (!active&&!modal&&!pointer&&run.hint&&now-idle>=5000) {
       c.globalAlpha=.64+.22*Math.sin(now*.009);
       for (const i of run.hint) box(xx(i)-19,yy(i)-19,38,38,8,null,"#fff0ab");
       const [a,b]=run.hint,mx=(xx(a)+xx(b))/2,my=(yy(a)+yy(b))/2;
@@ -236,7 +240,8 @@
       mid("★".repeat(S.stars(run))+"☆".repeat(3-S.stars(run)),323,35,"#ab7146",950);
       mid(`${run.score} 分 · 狂欢兑换 ${run.bonus} 步`,378,16,muted,850);
       wide("next",423,run.level.n<S.COUNT?"下一关":"返回路线",()=>{ if (run.level.n<S.COUNT) start(run.level.n+1); else map(); },true);
-      wide("map",486,"返回路线",map); wide("lobby",549,"返回大厅",lobby);
+      if (run.level.n<S.COUNT) wide("map",486,"返回路线",map);
+      wide("lobby",run.level.n<S.COUNT?549:486,"返回大厅",lobby);
     } else if (modal==="out") {
       mid("步数用完啦",254,31,ink,950); mid("再试一次，或者补充五步",321,15,muted);
       if (run.tools.ad) wide("ad",368,"模拟广告 · +5 步",ad,true);
@@ -258,7 +263,8 @@
     if (view==="field") {
       cv.dataset.animation=active?.kind??"idle"; cv.dataset.sequence=frameNumber;
       cv.dataset.moves=run.moves; cv.dataset.level=run.level.n;
-      cv.dataset.hint=String(!active&&!modal&&now-idle>=5000&&Boolean(run.hint));
+      cv.dataset.hint=String(!active&&!modal&&!pointer&&now-idle>=5000&&Boolean(run.hint));
+      cv.dataset.preview=String(pointer?.to??-1);
       if (!modal&&!document.hidden) paint();
     }
   }
@@ -275,6 +281,12 @@
     const col=Math.floor((x-X)/CELL),row=Math.floor((y-Y)/CELL);
     return col>=0&&col<S.COL&&row>=0&&row<S.ROW?row*S.COL+col:-1;
   }
+  function swipeTarget(p,x,y) {
+    const dx=x-p.x,dy=y-p.y;
+    if (Math.max(Math.abs(dx),Math.abs(dy))<=13) return null;
+    const to=p.i+(Math.abs(dx)>Math.abs(dy)?Math.sign(dx):Math.sign(dy)*S.COL);
+    return S.adj(p.i,to)?to:-1;
+  }
   cv.addEventListener("pointerdown",(e)=>{
     if (e.button!==0||pointer) return;
     const { x,y }=point(e),b=button(x,y),i=cell(x,y);
@@ -282,6 +294,11 @@
     else if (view==="field"&&!modal&&!active&&i>=0) { pointer={ id:e.pointerId,x,y,i }; idle=performance.now(); }
     else return;
     wake(); cv.setPointerCapture(e.pointerId); paint();
+  });
+  cv.addEventListener("pointermove",(e)=>{
+    if (pointer?.id!==e.pointerId||pointer.i===undefined||tool==="hammer") return;
+    const { x,y }=point(e); pointer.to=swipeTarget(pointer,x,y);
+    idle=performance.now(); paint();
   });
   function release(e,apply) {
     if (pointer?.id!==e.pointerId) return;
@@ -292,10 +309,10 @@
     }
     if (modal||active||view!=="field") return;
     if (tool==="hammer") { action(()=>S.hammer(run,p.i)); return; }
-    const dx=x-p.x,dy=y-p.y;
-    if (Math.max(Math.abs(dx),Math.abs(dy))>13) {
-      const to=p.i+(Math.abs(dx)>Math.abs(dy)?Math.sign(dx):Math.sign(dy)*S.COL);
-      action(()=>S.play(run,p.i,to,tool==="glove"));
+    const to=swipeTarget(p,x,y);
+    idle=performance.now();
+    if (to!==null) {
+      if (to>=0) action(()=>S.play(run,p.i,to,tool==="glove"));
     } else if (selected>=0&&S.adj(selected,p.i)) action(()=>S.play(run,selected,p.i,tool==="glove"));
     else { selected=selected===p.i?-1:p.i; paint(); }
   }

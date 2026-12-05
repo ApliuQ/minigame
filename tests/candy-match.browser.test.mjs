@@ -9,7 +9,7 @@ const url=new URL("../games/candy-match/index.html",import.meta.url).href;
 const savedKey="pocket-arcade:candy-match:v1";
 const tests=[
   { name:"opening six goal types",levels:[1,2,3,4,5,6],suffix:"early" },
-  { name:"late goals, double jelly and delivery",levels:[31,32,33,34,36,37],suffix:"late" },
+  { name:"late goals, double jelly and delivery",levels:[31,32,33,34,36,37,40],suffix:"late" },
 ];
 const origin=(i)=>[41+S.col(i)*44,231+S.row(i)*44];
 
@@ -23,10 +23,11 @@ async function harness(browser){
   const pos=(x,y)=>({ x:rect.x+x*rect.width/390,y:rect.y+y*rect.height/820 });
   const get=(attr)=>c.getAttribute(`data-${attr}`);
   const tap=async(x,y)=>{ const p=pos(x,y); await page.touchscreen.tap(p.x,p.y); await page.clock.runFor(20); };
-  const swipe=async(a,b)=>{
+  const swipe=async(a,b,preview)=>{
     const p=pos(...origin(a)),q=pos(...origin(b));
     await cdp.send("Input.dispatchTouchEvent",{ type:"touchStart",touchPoints:[p] });
     await cdp.send("Input.dispatchTouchEvent",{ type:"touchMove",touchPoints:[q] });
+    if (preview) { await page.clock.runFor(35); await preview(); }
     await cdp.send("Input.dispatchTouchEvent",{ type:"touchEnd",touchPoints:[] });
     await page.clock.runFor(20);
   };
@@ -75,7 +76,9 @@ for (const scenario of tests) test(`Candy Match touch tour: ${scenario.name}`,{ 
       if (n===37) await h.shot("chocolate");
       while (r.phase==="play") {
         const { a,b,next }=choose(r);
-        await h.swipe(a,b);
+        await h.swipe(a,b,n===31&&r.movesUsed===0?async()=>{
+          assert.equal(await h.get("preview"),String(b)); await h.shot("drag-preview");
+        }:null);
         assert.equal(await h.get("animation"),"swap");
         if (r.movesUsed===0&&(n===1||n===31)) {
           const tag=n===1?"early":"late";
@@ -92,6 +95,7 @@ for (const scenario of tests) test(`Candy Match touch tour: ${scenario.name}`,{ 
       }
       assert.equal(r.phase,"won"); assert.equal(await h.get("screen"),"won");
       orders.push(`${n}:${r.movesUsed}`);
+      if (n===40) await h.shot("final-order");
       if (n===1) {
         await h.shot("result");
         const progress=await h.page.evaluate((k)=>JSON.parse(localStorage.getItem(k)),savedKey);

@@ -30,12 +30,13 @@
   }
 
   function text(ctx, value, x, y, options = {}) {
-    const { color = ink, size = 16, weight = 600, font = chinese, align = "left" } = options;
+    const { color = ink, size = 16, weight = 600, font = chinese, align = "left", maxWidth } = options;
     ctx.fillStyle = color;
     ctx.font = `${weight} ${size}px ${font}`;
     ctx.textAlign = align;
     ctx.textBaseline = "middle";
-    ctx.fillText(value, x, y);
+    if (maxWidth) ctx.fillText(value, x, y, maxWidth);
+    else ctx.fillText(value, x, y);
   }
 
   function line(ctx, d, color = ink, width = 1.8) {

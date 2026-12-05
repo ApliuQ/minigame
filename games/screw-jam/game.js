@@ -20,6 +20,7 @@
 
   let screen = "home", modal = null, selected = unlocked(), run, motion, blocked, audio, down, ads, backdrop;
   let raf = null, buttons = [], hammer = false, note = "", until = 0, confetti;
+  const queuedPoints = [];
   function paint() { if (raf === null) raf = requestAnimationFrame(render); }
   function say(value, duration = 1800) {
     note = value; sr.textContent = value; until = performance.now() + duration;
@@ -27,15 +28,16 @@
   }
   function show(value) {
     modal = value; down = null;
+    if (value !== "pause" && value !== null) queuedPoints.length = 0;
     paint();
   }
   function home() {
-    screen = "home"; motion = confetti = null; hammer = false; until = 0; show(null);
+    screen = "home"; motion = confetti = null; hammer = false; until = 0; queuedPoints.length = 0; show(null);
   }
   function start(level = selected) {
     selected = level;
     run = S.create(S.generate(level)); screen = "workshop";
-    motion = blocked = confetti = null; hammer = false; until = 0; show(null);
+    motion = blocked = confetti = null; hammer = false; until = 0; queuedPoints.length = 0; show(null);
     chime("begin");
   }
   function chime(name) {
@@ -241,8 +243,9 @@
     }
     show(null);
   }
-  function playPoint(p) {
-    if (!inRect(p, { x: 26, y: TOP + 8, w: 338, h: BOTTOM - TOP - 16 })) return;
+  const onBoard = (p) => inRect(p, { x: 26, y: TOP + 8, w: 338, h: BOTTOM - TOP - 16 });
+  function playPoint(p, queued = false) {
+    if (!onBoard(p)) return;
     const { boards, queue } = run.level;
     if (hammer) {
       for (let b = boards.length - 1; b >= 0; b--) {
@@ -272,7 +275,7 @@
       if (covered !== null) {
         blocked = { b: covered, until: performance.now() + 220 };
         say("这颗被上层板挡住了"); chime("blocked");
-      }
+      } else if (queued) say("排队位置已没有可拆螺丝");
       return;
     }
     const { b, i } = target, oldMask = run.masks[b];
@@ -306,7 +309,10 @@
     if (motion.kind === "turn" && t >= 0.63 && !motion.fallSound && !motion.mask && !motion.loose) {
       motion.fallSound = true; chime(run.level.boards[motion.b].material);
     }
-    if (t >= motion.length) { motion = null; complete(now); }
+    if (t >= motion.length) {
+      motion = null; complete(now);
+      while (!modal && !motion && queuedPoints.length) playPoint(queuedPoints.shift(), true);
+    }
   }
 
   function panel(y, h) {
@@ -414,7 +420,13 @@
     down = null;
     if (Math.hypot(p.x - held.x, p.y - held.y) < 15) {
       if (b && b.id === held.id) b.fn();
-      else if (!b && !held.id && screen === "workshop" && !modal && !motion) playPoint(p);
+      else if (!b && !held.id && screen === "workshop" && !modal && onBoard(p)) {
+        if (!motion) playPoint(p);
+        else if (queuedPoints.length < 4) {
+          queuedPoints.push(p);
+          say("已排队 · 动画结束后拆卸");
+        } else say("排队已满 · 请稍候");
+      }
     }
     paint();
   });

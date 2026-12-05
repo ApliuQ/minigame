@@ -5,7 +5,7 @@ import { chromium } from "playwright";
 
 const url=new URL("../games/deep-fishing/index.html",import.meta.url).href;
 
-test("Deep Fishing: real touch steers both ways, pops airborne fish, upgrades and restores the logbook",{ timeout:45000 },async()=>{
+test("Deep Fishing: touch plays both coasts and the volcanic trench through settlement",{ timeout:120000 },async()=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
     const page=await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
@@ -80,6 +80,64 @@ test("Deep Fishing: real touch steers both ways, pops airborne fish, upgrades an
     await tap(120,623); assert.equal(await screen(),"book");
     await tap(196,727); await tap(196,684);
     await page.waitForURL(new URL("../../index.html",url).href);
+    await page.addInitScript(()=>{
+      if (location.search==="?trench") localStorage.setItem("pocket-arcade:deep-fishing:v1",JSON.stringify({
+        coins:6000,region:3,upgrades:{ line:7,hook:3,shot:3 },mute:true,
+      }));
+    });
+    await page.goto(`${url}?trench`); await page.clock.runFor(80);
+    await tap(120,565); assert.equal(await screen(),"map");
+    await tap(306,598); assert.equal((await save()).region,4);
+    await tap(195,725);
+    await page.evaluate(()=>{
+      const core=globalThis.DeepFishing,make=core.create;
+      core.create=(p,area)=>globalThis.fishingReplay=make(p,area,2);
+    });
+    await tap(195,498);
+    await drag("touchStart",195,551);
+    let photographed=false;
+    for (let i=0;i<300&&(await phase()==="down"||await phase()==="up");i++) {
+      const aim=await page.evaluate(()=>{
+        const r=globalThis.fishingReplay;
+        if (r.phase==="up") {
+          return r.fish.filter((f)=>f.active&&f.spec.form!==8&&f.d<r.depth+12&&f.d>r.depth-70)
+            .sort((a,b)=>Math.abs(a.x-r.x)+1.6*Math.abs(r.depth-a.d)-Math.abs(b.x-r.x)-1.6*Math.abs(r.depth-b.d))[0]?.x??r.target;
+        }
+        let best=Infinity,target=r.x;
+        for (let x=34;x<=356;x+=7) {
+          let cost=Math.abs(x-r.x)*.018;
+          for (const f of r.fish) {
+            if (!f.active) continue;
+            for (const t of [.04,.13,.24,.35,.49]) {
+              if (Math.abs(f.d-r.depth-r.sink*t)>22) continue;
+              const hook=r.x+Math.sign(x-r.x)*Math.min(Math.abs(x-r.x),365*t);
+              const projected=f.x+(f.vx||0)*t;
+              cost+=Math.max(0,34-Math.abs(projected-hook))**2/35;
+            }
+          }
+          if (cost<best) { best=cost; target=x; }
+        }
+        return target;
+      });
+      await drag("touchMove",aim,551); await page.clock.runFor(85);
+      if (!photographed&&Number(await cv.getAttribute("data-depth"))>=800) {
+        photographed=true; await shot("trench-dive");
+      }
+    }
+    await drag("touchEnd");
+    assert.equal(await phase(),"air");
+    for(let i=0;i<100&&await phase()==="air";i++) {
+      const target=await page.evaluate(()=>{
+        const r=globalThis.fishingReplay,f=r.air.find((v)=>v.active&&r.fly>=v.delay&&v.y<580);
+        return f?[f.x,f.y]:null;
+      });
+      if (target) await tap(...target,35); else await page.clock.runFor(65);
+    }
+    assert.equal(await screen(),"result");
+    const trench=await page.evaluate(()=>({ depth:fishingReplay.maxDepth,loot:fishingReplay.loot,region:fishingReplay.region.i }));
+    assert.equal(trench.region,4);
+    assert.ok(trench.depth>=800&&trench.loot>0,JSON.stringify(trench));
+    await shot("trench-result");
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });

@@ -1,6 +1,6 @@
 (function (root) {
   "use strict";
-  const W=390,H=820,LEFT=32,RIGHT=358,DT=1/60;
+  const W=390,H=820,LEFT=32,RIGHT=358,DT=1/60,CHAIN_WINDOW=.68;
   const REGIONS=[
     ["近海","#7ccbc4","#114967",0,480,["银尾沙丁","橘纹鲷","雨点河豚","青脊鲭","风铃鲽","条纹乌贼","宝蓝旗鱼","日轮鱼"]],
     ["珊瑚礁","#6bd9ca","#3d396d",400,680,["珊瑚雀","粉鳍小丑鱼","花园鳗","蝴蝶鱼","蓝吊","帝王虾虎","彩虹鹦嘴鱼","玫瑰狮子鱼"]],
@@ -148,7 +148,7 @@
     const reach=24+r.shot*6;
     const targets=r.air.filter((f)=>f.active&&r.fly>=f.delay&&Math.hypot(f.x-x,f.y-y)<=reach+(f.spec===CHEST?13:6));
     if (!targets.length) { r.events.push({ type:"miss",x,y }); return 0; }
-    r.combo=r.fly-r.lastHit<=.68?r.combo+1:1; r.lastHit=r.fly; r.bestCombo=Math.max(r.bestCombo,r.combo);
+    r.combo=r.fly-r.lastHit<=CHAIN_WINDOW?r.combo+1:1; r.lastHit=r.fly; r.bestCombo=Math.max(r.bestCombo,r.combo);
     const mult=1+Math.min(4,r.combo-1)*.35;
     for (const f of targets) {
       f.active=false; f.hit=true; const coins=Math.round(f.spec.value*mult);
@@ -193,7 +193,7 @@
     }
     return true;
   }
-  const api={ W,H,LEFT,RIGHT,DT,REGIONS,FISH,JELLY,CHEST,UP,profile,daily,offline,cost,upgrade,unlock,claim,create,steer,step,pop,settle };
+  const api={ W,H,LEFT,RIGHT,DT,CHAIN_WINDOW,REGIONS,FISH,JELLY,CHEST,UP,profile,daily,offline,cost,upgrade,unlock,claim,create,steer,step,pop,settle };
   if (typeof module==="object" && module.exports) module.exports=api;
   else root.DeepFishing=api;
 })(globalThis);

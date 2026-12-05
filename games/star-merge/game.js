@@ -342,7 +342,7 @@
       A.box(ctx, 118, WARNING - 17, Math.max(1, 221 * Math.min(1, world.overflow / LIMIT)), 5, 2.5, "#ff9b8e");
     }
 
-    if (!targeting && world.status === "playing") {
+    if (!pointer?.cancelDrop && !targeting && world.status === "playing") {
       const x = P.aimX(world.current, aim);
       const r = TIERS[world.current].radius;
       const ready = world.time >= world.readyAt;
@@ -375,9 +375,9 @@
       A.text(ctx, charges[id] ? "剩 1 次" : rewarded[id] ? "本局已用完" : "模拟广告 +1", x + 49, 736,
         { color: charges[id] ? quiet : lilac, size: 11 });
     }
-    const hint = now < noticeUntil ? notice : world.drops < 2 ? "瞄准再松手 · 先合成两颗陨石"
+    const hint = pointer?.cancelDrop ? "松手取消" : now < noticeUntil ? notice : world.drops < 2 ? "瞄准再松手 · 先合成两颗陨石"
       : danger ? "超出警戒线过久将结束" : "同种天体相撞即合成";
-    centered(hint, 783, { size: 12, color: danger ? amber : quiet });
+    centered(hint, 783, { size: pointer?.cancelDrop ? 16 : 12, color: danger || pointer?.cancelDrop ? amber : quiet });
   }
 
   function dialogBase(y, h) {
@@ -511,7 +511,12 @@
   canvas.addEventListener("pointermove", (event) => {
     const p = point(event);
     if (event.pointerType === "mouse") canvas.style.cursor = atButton(p) ? "pointer" : arena(p) ? "crosshair" : "default";
-    if (pointer?.id === event.pointerId && !pointer.button && !targeting) aim = p.x;
+    if (pointer?.id === event.pointerId && !pointer.button && !targeting) {
+      const cancelDrop = !arena(p) || Boolean(atButton(p));
+      if (cancelDrop && !pointer.cancelDrop) announcement.textContent = "松手取消";
+      pointer.cancelDrop = cancelDrop;
+      if (!cancelDrop) aim = p.x;
+    }
   });
 
   canvas.addEventListener("pointerup", (event) => {
@@ -531,6 +536,8 @@
           clearClock();
           say(`已移除${TIERS[body.tier].name}`);
         } else say("请点选舱中的天体");
+      } else if (!arena(p) || atButton(p)) {
+        say("已取消投放");
       } else {
         aim = p.x;
         const drop = P.drop(world, aim);

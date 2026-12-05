@@ -3,19 +3,20 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
+import S from "../games/ball-rogue/core.js";
 
 const url=new URL("../games/ball-rogue/index.html",import.meta.url).href;
 const shots=process.env.BALL_ROGUE_SCREENSHOTS,key="pocket-arcade:ball-rogue:v1";
 
-test("Ball Rogue: touch aim, live volleys, relic choice, recall, pause and local progress",{ timeout:60000 },async()=>{
+test("Ball Rogue: touch controls, saved shop, and first Boss cleared by aimed volleys",{ timeout:150000 },async(t)=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
     const page=await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
     const errors=[];
     page.on("pageerror",(e)=>errors.push(e.message));
     page.on("console",(m)=>{ if (m.type()==="error") errors.push(m.text()); });
-    const t=Date.UTC(2026,11,5,12);
-    await page.clock.install({ time:t }); await page.clock.pauseAt(t+1000);
+    const time=Date.UTC(2026,11,5,12);
+    await page.clock.install({ time }); await page.clock.pauseAt(time+1000);
     const raw=await readFile(new URL("core.js",url),"utf8");
     await page.route("**/core.js",(route)=>route.fulfill({ contentType:"application/javascript",body:`${raw}
       { const create = Rogue.create; Rogue.create = (p) => globalThis.played = create(p,991); }` }));
@@ -89,6 +90,43 @@ test("Ball Rogue: touch aim, live volleys, relic choice, recall, pause and local
     assert.deepEqual(active,p.coins>=15 ? ["magnet"] : []);
     await tap(195,707); await tap(195,655);
     await page.waitForURL(new URL("../../index.html",url).href);
+    await page.goto(url);
+    await page.evaluate((k)=>localStorage.removeItem(k),key);
+    await page.reload(); await page.clock.runFor(70);
+    await tap(195,527);
+    await tap(250,69); await tap(250,69);
+    for (let turn=1;turn<=30;turn++) {
+      const before=await snap();
+      assert.equal(before.turn,turn);
+      if (before.phase==="relic") {
+        const options=before.options;
+        const slot=options.findIndex((id)=>["quiver","pierce","split","flame"].includes(id));
+        await tap(195,329+Math.max(0,slot)*111);
+      }
+      const r=await snap();
+      if (turn===25) { assert.ok(r.bricks.some((b)=>b.type==="boss")); await shot("boss"); }
+      let best=-Infinity,aim=0;
+      for (let dx=-187;dx<=187;dx+=11) {
+        const sim={ ...r,bricks:r.bricks.map((b)=>({...b})),rings:r.rings.map((b)=>({...b})),events:[],random:()=>.6 };
+        S.shoot(sim,S.direction(dx,-100));
+        for (let i=0;i<2400&&sim.phase==="fire";i++) S.step(sim);
+        const score=(sim.coins-r.coins)*.7+(sim.count-r.count)*3+sim.combo*.17
+          -sim.bricks.reduce((n,b)=>n+(b.type==="boss"?b.hp*4:0),0)
+          -sim.bricks.reduce((n,b)=>n+b.hp*(b.row/4)**3,0)-(sim.phase==="lost"?1e4:0);
+        if (score>best) { best=score; aim=dx; }
+      }
+      await touch("touchStart",195,696);
+      await touch("touchMove",195+aim,596);
+      await touch("touchEnd");
+      await page.clock.runFor(80);
+      for (let i=0;i<26&&(await snap()).phase==="fire";i++) await page.clock.runFor(250);
+      const after=await snap();
+      assert.notEqual(after.phase,"lost",`turn ${turn}`);
+      if (after.turn>25&&!after.bricks.some((b)=>b.type==="boss")) break;
+    }
+    const final=await snap();
+    assert.ok(final.turn>=26); assert.ok(!final.bricks.some((b)=>b.type==="boss"));
+    t.diagnostic(`${final.turn-1} touch volleys reached turn ${final.turn} without a Boss brick`);
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 });

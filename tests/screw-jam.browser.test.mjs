@@ -129,3 +129,23 @@ test("Screw Jam: touch respects covered screws, failure, tool rescue, simulated 
     assert.equal(new URL(page.url()).pathname.endsWith("/screw-jam/index.html"), false);
   }, { best: { 1: 3, 2: 3, 3: 3, 4: 3, 5: 3, 6: 3 }, mute: true });
 });
+
+test("Screw Jam: quick taps queue behind the drop animation and advance the same order", { timeout: 30000 }, async () => {
+  await visit(async (page) => {
+    await tap(page, 195, 492);
+    const level = S.generate(1), route = S.solve(level);
+    const announcement = page.locator("#announcement");
+    for (let i = 0; i < route.length; i += 3) {
+      for (const move of route.slice(i, i + 3)) await pull(page, level, move, 0);
+      assert.match(await announcement.textContent(), /已排队/);
+      if (i === 0) {
+        await page.clock.runFor(300);
+        assert.equal(await state(page), "workshop");
+        await shot(page, "queued");
+      }
+      await page.clock.runFor(3000);
+    }
+    assert.equal(await state(page), "won");
+    assert.equal((await saved(page)).best[1], 3);
+  });
+});
