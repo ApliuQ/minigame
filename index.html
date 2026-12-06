@@ -20,24 +20,186 @@
     <section aria-labelledby="games-heading">
       <h2 id="games-heading">游戏列表</h2>
       <ul class="games" id="games">
-        <li><a href="./games/cat-tile/index.html">喵铺三消<span>帮猫老板把叠起来的瓷牌凑成三件套。</span></a></li>
-        <li><a href="./games/star-merge/index.html">星球合成<span>横向瞄准投放，让相同天体在采集舱中合成小星系。</span></a></li>
-        <li><a href="./games/tiny-survivor/index.html">萌兵割草<span>一指走位、自动攻击，和 Q 版守林员守护草甸五分钟。</span></a></li>
-        <li><a href="./games/screw-jam/index.html">拧螺丝大作战<span>拆开层层彩板，把螺丝分到同色的三格盒。</span></a></li>
-        <li><a href="./games/hole-city/index.html">黑洞大胃王<span>拖动黑洞吃遍城市，从一根路锥长成街区大胃王。</span></a></li>
-        <li><a href="./games/block-blast/index.html">方块爆爆乐<span>拼满八格行列，把闪亮宝石寄出邮局。</span></a></li>
-        <li><a href="./games/tea-shop/index.html">喵喵奶茶铺<span>给动物街坊摇奶茶，忙完九十秒再升级小店。</span></a></li>
-        <li><a href="./games/veggie-defense/index.html">蔬菜保卫战<span>在田埂弯道布置蔬菜塔，保住路尽头的菜篮。</span></a></li>
-        <li><a href="./games/ball-rogue/index.html">弹珠肉鸽<span>沿星轨反弹连击，用遗物组合打破砖阵。</span></a></li>
-        <li><a href="./games/sky-stack/index.html">云端叠叠高<span>踩准节奏叠积木，从云海叠到星空。</span></a></li>
-        <li><a href="./games/save-doge/index.html">画线救狗狗<span>只画一笔，让狗狗躲过十秒蜂群。</span></a></li>
-        <li><a href="./games/snake-io/index.html">贪吃蛇大作战<span>吃光点、冲刺卡位，在发光牧场争夺长度榜。</span></a></li>
-        <li><a href="./games/deep-fishing/index.html">深海钓鱼王<span>下钩躲鱼、上升捞鱼，再把飞鱼拍成金币。</span></a></li>
-        <li><a href="./games/candy-match/index.html">甜点消消乐<span>交换甜点、叠加特效，走完糖霜王国的四十关。</span></a></li>
-        <li><a href="./games/merge-manor/index.html">合成小庄园<span>把成对的小物件合成订单，和街坊一起修复旧庄园。</span></a></li>
-        <li><a href="./games/beat-cat/index.html">节奏喵喵<span>跟着程序合成的音乐点、按、划，和猫咪一起踩拍。</span></a></li>
-        <li><a href="./games/car-escape/index.html">停车场大逃脱<span>挪开挡道的汽车，等行人先过，把全场送上路。</span></a></li>
-        <li><a href="./games/cat-runner/index.html">喵喵酷跑<span>三车道跳栏、钻杆、跑上车顶，甩开保安狗。</span></a></li>
+        <li>
+          <a class="game-card" href="./games/cat-tile/index.html" aria-labelledby="title-cat-tile" aria-describedby="desc-cat-tile">
+            <img src="./docs/covers/cat-tile.webp" alt="层叠的彩色瓷牌" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>01</span><span class="game-tag">消除</span></div>
+              <h3 id="title-cat-tile">喵铺三消</h3>
+              <p id="desc-cat-tile">帮猫老板把叠起来的瓷牌凑成三件套。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/star-merge/index.html" aria-labelledby="title-star-merge" aria-describedby="desc-star-merge">
+            <img src="./docs/covers/star-merge.webp" alt="采集舱里大小不同的彩色星球" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>02</span><span class="game-tag">合成</span></div>
+              <h3 id="title-star-merge">星球合成</h3>
+              <p id="desc-star-merge">横向瞄准投放，让相同天体在采集舱中合成小星系。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/tiny-survivor/index.html" aria-labelledby="title-tiny-survivor" aria-describedby="desc-tiny-survivor">
+            <img src="./docs/covers/tiny-survivor.webp" alt="草甸上的守林员和怪物群" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>03</span><span class="game-tag">生存</span></div>
+              <h3 id="title-tiny-survivor">萌兵割草</h3>
+              <p id="desc-tiny-survivor">一指走位、自动攻击，和 Q 版守林员守护草甸五分钟。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/screw-jam/index.html" aria-labelledby="title-screw-jam" aria-describedby="desc-screw-jam">
+            <img src="./docs/covers/screw-jam.webp" alt="重叠的彩板和固定在板上的螺丝" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>04</span><span class="game-tag">益智</span></div>
+              <h3 id="title-screw-jam">拧螺丝大作战</h3>
+              <p id="desc-screw-jam">拆开层层彩板，把螺丝分到同色的三格盒。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/hole-city/index.html" aria-labelledby="title-hole-city" aria-describedby="desc-hole-city">
+            <img src="./docs/covers/hole-city.webp" alt="街道上能吞下物件的黑洞" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>05</span><span class="game-tag">吞噬</span></div>
+              <h3 id="title-hole-city">黑洞大胃王</h3>
+              <p id="desc-hole-city">拖动黑洞吃遍城市，从一根路锥长成街区大胃王。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/block-blast/index.html" aria-labelledby="title-block-blast" aria-describedby="desc-block-blast">
+            <img src="./docs/covers/block-blast.webp" alt="彩色方块放在八格棋盘上" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>06</span><span class="game-tag">消除</span></div>
+              <h3 id="title-block-blast">方块爆爆乐</h3>
+              <p id="desc-block-blast">拼满八格行列，把闪亮宝石寄出邮局。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/tea-shop/index.html" aria-labelledby="title-tea-shop" aria-describedby="desc-tea-shop">
+            <img src="./docs/covers/tea-shop.webp" alt="柜台上的订单、杯子和奶茶配料" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>07</span><span class="game-tag">经营</span></div>
+              <h3 id="title-tea-shop">喵喵奶茶铺</h3>
+              <p id="desc-tea-shop">给动物街坊摇奶茶，忙完九十秒再升级小店。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/veggie-defense/index.html" aria-labelledby="title-veggie-defense" aria-describedby="desc-veggie-defense">
+            <img src="./docs/covers/veggie-defense.webp" alt="蔬菜塔沿蜿蜒的田埂迎击虫群" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>08</span><span class="game-tag">塔防</span></div>
+              <h3 id="title-veggie-defense">蔬菜保卫战</h3>
+              <p id="desc-veggie-defense">在田埂弯道布置蔬菜塔，保住路尽头的菜篮。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/ball-rogue/index.html" aria-labelledby="title-ball-rogue" aria-describedby="desc-ball-rogue">
+            <img src="./docs/covers/ball-rogue.webp" alt="弹珠与标有血量的彩色砖块" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>09</span><span class="game-tag">弹射</span></div>
+              <h3 id="title-ball-rogue">弹珠肉鸽</h3>
+              <p id="desc-ball-rogue">沿星轨反弹连击，用遗物组合打破砖阵。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/sky-stack/index.html" aria-labelledby="title-sky-stack" aria-describedby="desc-sky-stack">
+            <img src="./docs/covers/sky-stack.webp" alt="积木在云中的塔顶叠放" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>10</span><span class="game-tag">叠塔</span></div>
+              <h3 id="title-sky-stack">云端叠叠高</h3>
+              <p id="desc-sky-stack">踩准节奏叠积木，从云海叠到星空。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/save-doge/index.html" aria-labelledby="title-save-doge" aria-describedby="desc-save-doge">
+            <img src="./docs/covers/save-doge.webp" alt="狗狗、蜂巢与玩家画出的墨线" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>11</span><span class="game-tag">画线</span></div>
+              <h3 id="title-save-doge">画线救狗狗</h3>
+              <p id="desc-save-doge">只画一笔，让狗狗躲过十秒蜂群。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/snake-io/index.html" aria-labelledby="title-snake-io" aria-describedby="desc-snake-io">
+            <img src="./docs/covers/snake-io.webp" alt="彩色小蛇在发光牧场围绕光点移动" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>12</span><span class="game-tag">竞技</span></div>
+              <h3 id="title-snake-io">贪吃蛇大作战</h3>
+              <p id="desc-snake-io">吃光点、冲刺卡位，在发光牧场争夺长度榜。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/deep-fishing/index.html" aria-labelledby="title-deep-fishing" aria-describedby="desc-deep-fishing">
+            <img src="./docs/covers/deep-fishing.webp" alt="潜水鱼钩经过一群彩色海鱼" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>13</span><span class="game-tag">钓鱼</span></div>
+              <h3 id="title-deep-fishing">深海钓鱼王</h3>
+              <p id="desc-deep-fishing">下钩躲鱼、上升捞鱼，再把飞鱼拍成金币。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/candy-match/index.html" aria-labelledby="title-candy-match" aria-describedby="desc-candy-match">
+            <img src="./docs/covers/candy-match.webp" alt="棋盘上排列着可交换的彩色甜点" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>14</span><span class="game-tag">三消</span></div>
+              <h3 id="title-candy-match">甜点消消乐</h3>
+              <p id="desc-candy-match">交换甜点、叠加特效，走完糖霜王国的四十关。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/merge-manor/index.html" aria-labelledby="title-merge-manor" aria-describedby="desc-merge-manor">
+            <img src="./docs/covers/merge-manor.webp" alt="用于合成订单的物品棋盘" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>15</span><span class="game-tag">合成</span></div>
+              <h3 id="title-merge-manor">合成小庄园</h3>
+              <p id="desc-merge-manor">把成对的小物件合成订单，和街坊一起修复旧庄园。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/beat-cat/index.html" aria-labelledby="title-beat-cat" aria-describedby="desc-beat-cat">
+            <img src="./docs/covers/beat-cat.webp" alt="音符在四条轨道上向判定线移动" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>16</span><span class="game-tag">音游</span></div>
+              <h3 id="title-beat-cat">节奏喵喵</h3>
+              <p id="desc-beat-cat">跟着程序合成的音乐点、按、划，和猫咪一起踩拍。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/car-escape/index.html" aria-labelledby="title-car-escape" aria-describedby="desc-car-escape">
+            <img src="./docs/covers/car-escape.webp" alt="停车场棋盘上的车辆与出库箭头" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>17</span><span class="game-tag">益智</span></div>
+              <h3 id="title-car-escape">停车场大逃脱</h3>
+              <p id="desc-car-escape">挪开挡道的汽车，等行人先过，把全场送上路。</p>
+            </div>
+          </a>
+        </li>
+        <li>
+          <a class="game-card" href="./games/cat-runner/index.html" aria-labelledby="title-cat-runner" aria-describedby="desc-cat-runner">
+            <img src="./docs/covers/cat-runner.webp" alt="猫咪在车站的三条轨道间躲障碍" width="420" height="280" loading="lazy" decoding="async">
+            <div class="game-card-info">
+              <div class="game-card-meta"><span>18</span><span class="game-tag">跑酷</span></div>
+              <h3 id="title-cat-runner">喵喵酷跑</h3>
+              <p id="desc-cat-runner">三车道跳栏、钻杆、跑上车顶，甩开保安狗。</p>
+            </div>
+          </a>
+        </li>
       </ul>
       <p class="empty-state">游戏列表暂空，敬请期待。</p>
     </section>

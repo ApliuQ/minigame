@@ -101,16 +101,34 @@ async function startGame(page, suppliedInput) {
   await page.locator('canvas[data-game-state="playing"]').waitFor({ state: "visible" });
 }
 
-test("portrait lobby lists exactly the available games", async () => {
+test("portrait lobby previews every available game with a playable card", async () => {
   await visit("index.html", async (page) => {
     await page.getByRole("heading", { name: "口袋游乐场" }).waitFor();
-    const links = await page.locator("#games a").evaluateAll(
-      (items) => items.map((item) => item.getAttribute("href")),
-    );
+    const cards = page.locator("#games .game-card");
+    assert.equal(await cards.count(), 18);
+    const links = await cards.evaluateAll((items) => items.map((item) => item.getAttribute("href")));
     assert.deepEqual(links.sort(), games.map((id) => `./games/${id}/index.html`));
+    for (const [i, card] of (await cards.all()).entries()) {
+      const preview = card.locator("img");
+      assert.match(await preview.getAttribute("src"), /\/covers\/.+\.webp$/);
+      assert.equal(await preview.getAttribute("loading"), "lazy");
+      assert.equal(await preview.getAttribute("src"), (await card.getAttribute("href"))
+        .replace("/games/", "/docs/covers/").replace("/index.html", ".webp"));
+      await preview.scrollIntoViewIfNeeded();
+      assert.deepEqual(await preview.evaluate(async (img) => {
+        await img.decode();
+        return [img.naturalWidth, img.naturalHeight];
+      }), [420, 280]);
+      assert.equal(await card.locator(".game-card-meta span").first().textContent(), String(i + 1).padStart(2, "0"));
+      assert.ok((await card.locator(".game-tag").textContent()).trim());
+      assert.ok((await card.getByRole("heading", { level: 3 }).textContent()).trim());
+      assert.ok((await card.locator("p").textContent()).trim());
+    }
     await page.getByText("游戏列表暂空，敬请期待。").waitFor({
       state: games.length ? "hidden" : "visible",
     });
+    await cards.first().locator("img").tap();
+    await page.waitForURL(new URL("games/cat-tile/index.html", root).href);
   });
 });
 
