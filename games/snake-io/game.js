@@ -1,23 +1,23 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.SnakeIO,A=globalThis.SnakeArt,{ W,H,SIZE }=S;
   const canvas=document.querySelector("canvas"),c=canvas.getContext("2d",{ alpha:false }),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(canvas);
   const world=document.createElement("canvas"); world.width=W; world.height=H;
   const wc=world.getContext("2d",{ alpha:false }),tiles=new Map();
   const key="pocket-arcade:snake-io:v1",paper="#f8ebcb",dim="#abc8b9",mint="#aee2b3";
-  const mono="ui-monospace, Consolas, monospace",sans='system-ui, "Microsoft YaHei", sans-serif';
-  let data=S.profile();
-  try { data=S.profile(JSON.parse(localStorage.getItem(key))??{}); } catch {}
+  const mono="ui-monospace, Consolas, monospace",sans='system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif';
+  let data=PocketArcade.readSave(key,S.profile);
   let screen="home",modal=null,run,cam,frame=null,last=null,carry=0,tab="skin",buttons=[],joystick,accelerate,menuPress,feed=[],fx=[],audio;
-  let cursorAngle=NaN,visible=0,rankOpen=true;
+  let cursorAngle=NaN,visible=0,rankOpen=true,shopNotice;
   const held=new Set(),clearInputs=()=>{ joystick=accelerate=menuPress=null; held.clear(); cursorAngle=NaN; };
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
-  const save=()=>{ try { localStorage.setItem(key,JSON.stringify(data)); } catch {} };
+  const save=PocketArcade.saveStore(key,S.profile,(latest)=>{ data=latest; PocketArcade.mute(audio,data.mute); paint(); });
   const lobby=()=>{ location.href="../../index.html"; };
-  const sync=()=>{ if (run && S.bank(run,data)) save(); };
+  const sync=()=>{ if (run && (S.runCoins(run)>run.paid||Math.floor(run.peak)>data.best)) save((latest)=>S.bank(run,latest)); };
   function show(m) { modal=m; clearInputs(); last=null; carry=0; paint(); }
-  function home() { sync(); run=null; tiles.clear(); screen="home"; show(null); }
+  function home() { sync(); run=null; shopNotice=null; tiles.clear(); screen="home"; show(null); }
   function focus() {
     const zoom=Math.max(.59,.716-(S.rad(run.player)-9)*.006);
     return { x:run.player.x-W/zoom/2,y:run.player.y-H/zoom*.54,zoom };
@@ -28,10 +28,11 @@
   }
   function revive() {
     show("ad");
-    setTimeout(()=>{
+    PocketArcade.rewardTimer(900,()=>{
+      if (modal!=="ad") return;
       if (!S.revive(run)) { show("result"); return; }
-      cam=focus(); show(document.hidden?"pause":null); say("已复活，无尽模式每局仅一次");
-    },900);
+      cam=focus(); show(null); say("已复活，无尽模式每局仅一次");
+    },true);
   }
   function wake() {
     if (data.mute) return;
@@ -39,36 +40,41 @@
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if (!Audio) return;
       audio??=new Audio();
-      if (audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
+  const lossText=(e)=>e.mutual?`你与 ${e.killer} 同归于尽`:e.killer?`撞上 ${e.killer} 的蛇身`:"撞到竞技场边界";
   function sound(up) {
     if (data.mute || audio?.state!=="running") return;
     for (const [i,hz] of (up?[493,622,784]:[271,179]).entries()) {
       const at=audio.currentTime+i*.07,end=at+.125,o=audio.createOscillator(),v=audio.createGain();
       o.type="triangle"; o.frequency.value=hz;
       v.gain.setValueAtTime(.001,at); v.gain.exponentialRampToValueAtTime(.08,at+.012); v.gain.exponentialRampToValueAtTime(.001,end);
-      o.connect(v); v.connect(audio.destination); o.onended=()=>{ o.disconnect(); v.disconnect(); }; o.start(at); o.stop(end+.001);
+      o.connect(v); v.connect(PocketArcade.output(audio)); o.onended=()=>{ o.disconnect(); v.disconnect(); }; o.start(at); o.stop(end+.001);
     }
   }
   function update(now) {
     const target=focus();
     const x=Number(held.has("ArrowRight")||held.has("KeyD"))-Number(held.has("ArrowLeft")||held.has("KeyA"));
     const y=Number(held.has("ArrowDown")||held.has("KeyS"))-Number(held.has("ArrowUp")||held.has("KeyW"));
-    const boost=Boolean(accelerate)||held.has("Space")||Boolean(joystick && joystick.dist>36 && now-joystick.at>410);
+    const boost=Boolean(accelerate)||held.has("Space")||(joystick?.outsideSince!=null&&now-joystick.outsideSince>=410);
     S.control(run,x||y?Math.atan2(y,x):cursorAngle,boost);
     if (last!==null) carry+=Math.min(.075,(now-last)/1000); last=now;
     while (carry>=S.DT && run.phase==="play") { S.step(run); carry-=S.DT; }
     const t=focus(),jump=Math.hypot(t.x-target.x,t.y-target.y)>250,follow=jump?1:.23;
     for (const k of ["x","y","zoom"]) cam[k]+=(t[k]-cam[k])*follow;
+    const playerDeath=run.events.findLast((e)=>e.target===0);
     for (const e of run.events) {
-      const words=e.killer?`${e.killer} 击倒 ${e.victim}`:`${e.victim} 撞到边界`;
+      if (e.mutual && (e.id===0 || e.target!==0 && e.id>e.target)) continue;
+      const words=e.target===0?lossText(e):e.mutual?`${e.killer} 与 ${e.victim} 同归于尽`:
+        e.killer?`${e.killer} 击倒 ${e.victim}`:`${e.victim} 撞到边界`;
       feed.unshift({ words,at:now,own:e.id===0||e.target===0 });
       if (e.id===0) {
-        say(words); sound(true);
+        if (!playerDeath) { say(words); sound(true); }
         if (e.chain>=2) fx.push({ ...e,at:now,words:`${e.chain} 连杀！` });
-      } else if (e.target===0) { say(words); sound(false); }
+      }
     }
+    if (playerDeath) { say(lossText(playerDeath)); sound(false); }
     run.events.length=0; feed=feed.filter((e)=>now-e.at<4500).slice(0,3); fx=fx.filter((e)=>now-e.at<1100);
     sync();
     if (run.phase!=="play") show("result");
@@ -120,11 +126,17 @@
       box(24,y,342,86,14,"#254744","#648377");
       A.head(c,62,y+43,-.6,17,tab==="skin"?item:S.SKINS[0],tab==="hat"?item.id:data.hat);
       text(item.name,96,y+42,{ size:16 });
-      btn(item.id,252,y+22,96,42,owned?(active?"已装备":"装备"):`◆ ${item.price}`,()=>{
-        if (S.buy(data,tab,item.id)) { save(); say(`已装备${item.name}`); } else say("金币不足");
+      const nudge=shopNotice?.id===item.id&&!shopNotice.bought?4:0;
+      btn(item.id,252+nudge,y+22,96,42,owned?(active?"已装备":"装备"):`◆ ${item.price}`,()=>{
+        const bought=save((latest)=>S.buy(latest,tab,item.id));
+        const message=bought?`已装备${item.name}`:"金币不足";
+        const notice={id:item.id,message,bought};
+        shopNotice=notice; say(message); paint();
+        setTimeout(()=>{ if (shopNotice===notice) { shopNotice=null; paint(); } },2100);
       },!owned && data.coins>=item.price);
     });
     big("home",686,"返回首页",home);
+    if (shopNotice) mid(shopNotice.message,751,{color:shopNotice.bought?mint:"#ffdb9a",size:17});
   }
   const len=(s)=>Math.floor(s.len);
   function timeLabel(secs) { const s=Math.max(0,Math.floor(secs)); return `${Math.floor(s/60)}:${String(s%60).padStart(2,"0")}`; }
@@ -141,8 +153,8 @@
     box(15,20,360,72,15,"#173332ed","#6a8c7e");
     text(run.mode==="timed"?`限时 ${timeLabel(Math.ceil(S.LIMIT-run.t))}`:`无尽 ${timeLabel(run.t)}`,30,44,{ size:12,font:mono,color:mint });
     text(`长度 ${len(run.player)}  /  击杀 ${run.player.kills}`,30,69,{ size:16,weight:900 });
-    btn("pause",266,36,43,40,"Ⅱ",()=>show("pause"));
-    btn("mute",319,36,42,40,data.mute?"♪×":"♪",()=>{ data.mute=!data.mute; save(); wake(); });
+    btn("pause",258,36,43,40,"Ⅱ",()=>show("pause"));
+    btn("mute",319,36,42,40,data.mute?"♪×":"♪",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); });
     mini();
     box(247,109,128,rankOpen?243:39,12,"#173033e5","#648477");
     const place=run.rank.indexOf(run.player)+1;
@@ -192,6 +204,7 @@
     if (modal==="result") {
       const timed=run.phase==="done",rank=run.rank.indexOf(run.player)+1;
       mid(timed?"五分钟赛结束":"蛇蛇出局",245,{ size:29,weight:950 });
+      if (!timed&&run.death) mid(lossText(run.death),280,{ size:14,color:"#ffdb9a" });
       mid(timed?`第 ${rank} 名 / ${run.rank.length}`:`最高长度 ${Math.floor(run.peak)}`,315,{ size:31,color:"#f6d88d",weight:950 });
       mid(`终场长度 ${len(run.player)} · 击杀 ${run.player.kills}`,366,{ color:mint });
       mid(`历史最高 ${data.best}  /  金币 +${run.paid}`,400,{ size:13,color:dim });
@@ -225,13 +238,13 @@
   }
   function fit() {
     const r=canvas.getBoundingClientRect(),d=Math.min(3,devicePixelRatio||1),w=Math.max(1,Math.round(r.width*d)),h=Math.max(1,Math.round(r.height*d));
-    if (canvas.width!==w || canvas.height!==h) { canvas.width=w; canvas.height=h; }
+    if (canvas.width!==w || canvas.height!==h) { clearInputs(); canvas.width=w; canvas.height=h; }
     c.setTransform(w/W,0,0,h/H,0,0); paint();
   }
   function point(e) {
     const r=canvas.getBoundingClientRect(); return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const btnAt=(p)=>buttons.findLast((b)=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h);
+  const btnAt=(p)=> PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   const playing=()=>screen==="field"&&!modal;
   canvas.addEventListener("pointerdown",(e)=>{
     if (e.button!==0) return;
@@ -239,7 +252,7 @@
     if (b) menuPress={ id:b.id,pointer:e.pointerId };
     else if (!playing()) return;
     else if (Math.hypot(p.x-312,p.y-725)<53 && !accelerate) accelerate={ pointer:e.pointerId };
-    else if (e.pointerType!=="mouse" && !joystick) joystick={ ...p,pointer:e.pointerId,at:performance.now(),dx:0,dy:0,dist:0 };
+    else if (e.pointerType!=="mouse" && !joystick) joystick={ ...p,pointer:e.pointerId,outsideSince:null,dx:0,dy:0 };
     else if (e.pointerType==="mouse") accelerate={ pointer:e.pointerId };
     else return;
     wake(); canvas.setPointerCapture(e.pointerId); paint();
@@ -249,7 +262,7 @@
     const p=point(e);
     if (joystick?.pointer===e.pointerId) {
       const dx=p.x-joystick.x,dy=p.y-joystick.y,d=Math.hypot(dx,dy),k=Math.min(1,36/(d||1));
-      Object.assign(joystick,{ dx:dx*k,dy:dy*k,dist:d });
+      Object.assign(joystick,{ dx:dx*k,dy:dy*k,outsideSince:d>36?(joystick.outsideSince??performance.now()):null });
       if (d>7) cursorAngle=Math.atan2(dy,dx);
     } else if (e.pointerType==="mouse") {
       const x=(run.player.x-cam.x)*cam.zoom,y=(run.player.y-cam.y)*cam.zoom;
@@ -261,7 +274,7 @@
     if (accelerate?.pointer===e.pointerId) accelerate=null;
     if (menuPress?.pointer===e.pointerId) {
       const b=btnAt(point(e)),id=menuPress.id; menuPress=null;
-      if (dispatch && b?.id===id) b.fn();
+      if (dispatch && b?.id===id) { wake(); PocketArcade.activate(canvas, b, e); }
     }
     paint();
   }
@@ -274,6 +287,6 @@
     }
   });
   window.addEventListener("keyup",(e)=>held.delete(e.code));
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden && playing()) show("pause"); });
+  PocketArcade.onBackground(()=>{ if (playing()) show("pause"); });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

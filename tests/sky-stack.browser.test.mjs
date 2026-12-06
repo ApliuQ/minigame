@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/sky-stack/core.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url=new URL("../games/sky-stack/index.html",import.meta.url).href;
 const shots=process.env.SKY_STACK_SCREENSHOTS,key="pocket-arcade:sky-stack:v1";
@@ -110,4 +111,51 @@ test("Sky Stack: touch builds into orbit and to the daily round platforms",{ tim
     assert.deepEqual(errors,[]);
     t.diagnostic(`touch play reached 77 floors with ${perfect} Perfect and ${coins} coins before the one-time revive`);
   } finally { await browser.close(); }
+});
+
+test("Sky Stack: corner gestures cannot escape the canvas or double-drop after start, resume, and retry",async()=>{
+  const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
+  try {
+    const page=await browser.newPage({viewport:{width:375,height:667},isMobile:true,hasTouch:true});
+    const at=Date.UTC(2026,11,5,12);
+    await page.clock.install({time:at});
+    await page.clock.pauseAt(at+1000);
+    const raw=await readFile(new URL("core.js",url),"utf8");
+    await page.route("**/core.js",(route)=>route.fulfill({contentType:"application/javascript",body:`${raw}
+      { const saved=SkyStack.create; SkyStack.create=(profile,mode)=>
+        globalThis.played=saved(profile,mode,SkyStack.dayKey(),73); }`}));
+    await page.goto(url);
+    await page.evaluate(()=>document.fonts.ready); await page.clock.runFor(50);
+    const canvas=page.locator("canvas"),screen=()=>canvas.getAttribute("data-screen");
+    await canvas.locator("xpath=self::*[@data-screen='home']").waitFor();
+    const labels=await watchCanvasText(page),box=await canvas.boundingBox();
+    const cdp=await page.context().newCDPSession(page);
+    const p=(x,y)=>({x:box.x+x*box.width/S.W,y:box.y+y*box.height/S.H});
+    const tap=async(x,y)=>{const {x:u,y:v}=p(x,y); await page.touchscreen.tap(u,v); await page.clock.runFor(40);};
+    const testDropGuard=async(x,y)=>{
+      await tap(x,y); await page.clock.runFor(160); await tap(x,y); await page.clock.runFor(900);
+      assert.equal(await screen(),"field");
+      assert.equal(await canvas.getAttribute("data-height"),"0");
+    };
+    await testDropGuard(195,526);
+    const outside={x:box.x-4,y:p(0,700).y};
+    assert.ok(outside.x>0);
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[p(25,700)]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[outside]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[outside]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{...outside,y:outside.y-190}]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    assert.equal(await page.evaluate(()=>window.scrollY),0);
+    await tap(281,83-21*S.H/box.height);
+    assert.equal(await screen(),"pause");
+    await testDropGuard(195,337);
+    const m=await page.evaluate(()=>globalThis.played.mover);
+    const end=Math.ceil(m.t*m.speed/Math.PI)*Math.PI/m.speed;
+    await page.clock.runFor(Math.ceil((end-m.t)*1000)+15);
+    await tap(38,704); await page.clock.runFor(840);
+    assert.equal(await screen(),"result");
+    assert.ok(Object.hasOwn(await labels.read(),"积木与塔顶重叠太少，没能搭上"));
+    await testDropGuard(195,530);
+  } finally {await browser.close();}
 });

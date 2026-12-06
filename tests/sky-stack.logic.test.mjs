@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import S from "../games/sky-stack/core.js";
 
+test("Sky Stack: a perfect input is sampled at its timestamp even between frames",()=>{
+  const run=S.create(),m=run.mover,center=Math.PI/(2*m.speed);
+  S.step(run,center+.055);
+  assert.equal(S.isPerfect(m),false);
+  assert.equal(S.drop(run,-.043),true);
+  assert.equal(run.perfect,1);
+});
+
 function timeFor(run,offset=0) {
   const m=run.mover;
   return Math.acos(-offset/(m.start*m.reach))/m.speed;

@@ -1,25 +1,33 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S = globalThis.ScrewSim, A = globalThis.ScrewArt;
   const { W, H, TOP, BOTTOM, COLORS, TOOLS } = S;
   const { ink, muted, paper, brass, cream, primary, teal, mono } = A;
   const canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d", { alpha: false });
+  PocketArcade.guardRestarts(canvas);
   const sr = document.querySelector("#announcement");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const key = "pocket-arcade:screw-jam:v1";
   const names = { hole: "加一孔", hammer: "拆板锤", clear: "清暂存" };
   const preview = S.generate(4).boards;
   const lobby = () => { location.href = "../../index.html"; };
-  let profile = { best: {}, mute: false };
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved && typeof saved.best === "object" && saved.best) profile = { best: saved.best, mute: saved.mute === true };
-  } catch {}
-  function save() { try { localStorage.setItem(key, JSON.stringify(profile)); } catch {} }
-  const unlocked = () => Math.min(S.LEVELS, 1 + Object.keys(profile.best).reduce((max, n) => Math.max(max, Number(n) || 0), 0));
+  function normalize(saved) {
+    const best = {};
+    for (let n = 1; n <= S.LEVELS; n++) {
+      const stars = saved.best && typeof saved.best === "object" && !Array.isArray(saved.best)
+        && Object.hasOwn(saved.best,n) && saved.best[n];
+      if (![1, 2, 3].includes(stars)) break;
+      best[n] = stars;
+    }
+    return { best, mute: saved.mute === true };
+  }
+  let profile = PocketArcade.readSave(key,normalize);
+  const save = PocketArcade.saveStore(key,normalize,(latest) => { profile=latest; PocketArcade.mute(audio,profile.mute); paint(); });
+  const unlocked = () => Math.min(S.LEVELS, 1 + Object.keys(profile.best).length);
 
   let screen = "home", modal = null, selected = unlocked(), run, motion, blocked, audio, down, ads, backdrop;
   let raf = null, buttons = [], hammer = false, note = "", until = 0, confetti;
+  let boardLayers, pegboard;
   const queuedPoints = [];
   function paint() { if (raf === null) raf = requestAnimationFrame(render); }
   function say(value, duration = 1800) {
@@ -32,9 +40,11 @@
     paint();
   }
   function home() {
+    if (modal === "won") selected = unlocked();
     screen = "home"; motion = confetti = null; hammer = false; until = 0; queuedPoints.length = 0; show(null);
   }
   function start(level = selected) {
+    boardLayers = null;
     selected = level;
     run = S.create(S.generate(level)); screen = "workshop";
     motion = blocked = confetti = null; hammer = false; until = 0; queuedPoints.length = 0; show(null);
@@ -46,7 +56,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const notes = { begin: [420, 635], turn: [960, 748, 1150], blocked: [185], wood: [191, 130],
         acrylic: [430, 340], box: [540, 820], won: [523, 659, 784, 1046], tap: [470] }[name];
       notes.forEach((frequency, i) => {
@@ -58,7 +68,7 @@
         gain.gain.setValueAtTime(0.001, t);
         gain.gain.exponentialRampToValueAtTime(name === "turn" ? 0.05 : 0.08, t + 0.008);
         gain.gain.exponentialRampToValueAtTime(0.001, end);
-        osc.connect(gain).connect(audio.destination);
+        osc.connect(gain).connect(PocketArcade.output(audio));
         osc.onended = () => { osc.disconnect(); gain.disconnect(); };
         osc.start(t); osc.stop(end);
       });
@@ -81,7 +91,7 @@
   function smallButton(id, y, label, fn) { button(id, 53, y, 284, 40, label, fn, { size: 14 }); }
   function soundButton(y, x = 321) {
     button("sound", x, y, 45, 41, "", () => {
-      profile.mute = !profile.mute; save(); chime("tap");
+      save((latest) => { latest.mute = !latest.mute; }); chime("tap");
       say(profile.mute ? "音效已关闭" : "音效已开启");
     });
     A.glyph(ctx, profile.mute ? "muted" : "sound", x + 21, y + 21, 1, primary);
@@ -147,6 +157,30 @@
     }
   }
 
+  function layer(w, h, draw) {
+    const image = document.createElement("canvas");
+    image.width = Math.ceil(w * canvas.width / W);
+    image.height = Math.ceil(h * canvas.height / H);
+    const pen = image.getContext("2d");
+    pen.scale(image.width / w, image.height / h);
+    draw(pen);
+    return image;
+  }
+
+  function staticPanel(index, board, pose, mask) {
+    boardLayers ??= [];
+    let cached = boardLayers[index];
+    if (cached?.mask !== mask) {
+      const half = Math.ceil(Math.hypot(board.w, board.h) / 2) + 8;
+      const size = half * 2;
+      const image = layer(size, size, (pen) => {
+        A.panel(pen, board, { x: half, y: half, angle: pose.angle }, mask);
+      });
+      cached = boardLayers[index] = { mask, half, size, image };
+    }
+    ctx.drawImage(cached.image, pose.x - cached.half, pose.y - cached.half, cached.size, cached.size);
+  }
+
   function drawWorkshop(now) {
     A.text(ctx, "彩 钉 工 坊   /   WORK ORDER", 24, 31, { size: 10, color: primary });
     A.text(ctx, `工单 ${String(selected).padStart(2, "0")}`, 24, 66, { size: 29, weight: 900 });
@@ -156,13 +190,18 @@
     soundButton(36);
     const elapsed = motion ? Math.max(0, ((motion.paused ?? now) - motion.at) / 1000 / motion.speed) : Infinity;
     drawRack(elapsed);
-    A.box(ctx, 18, TOP, 354, BOTTOM - TOP, 19, "#dabb92", "#a57a59", 1.7);
-    A.box(ctx, 26, TOP + 8, 338, BOTTOM - TOP - 16, 14, "#ecd0a7", "#cca177");
+    pegboard ??= layer(358, BOTTOM - TOP + 4, (pen) => {
+      pen.translate(-16, 2 - TOP);
+      A.box(pen, 18, TOP, 354, BOTTOM - TOP, 19, "#dabb92", "#a57a59", 1.7);
+      A.box(pen, 26, TOP + 8, 338, BOTTOM - TOP - 16, 14, "#ecd0a7", "#cca177");
+      pen.beginPath(); pen.roundRect(26, TOP + 8, 338, BOTTOM - TOP - 16, 14); pen.clip();
+      for (let y = TOP + 21; y < BOTTOM - 9; y += 18) for (let x = 38; x < 355; x += 18) {
+        A.circle(pen, x, y, 1.6, "#ae825969");
+      }
+    });
+    ctx.drawImage(pegboard, 16, TOP - 2, 358, BOTTOM - TOP + 4);
     ctx.save();
     ctx.beginPath(); ctx.roundRect(26, TOP + 8, 338, BOTTOM - TOP - 16, 14); ctx.clip();
-    for (let y = TOP + 21; y < BOTTOM - 9; y += 18) for (let x = 38; x < 355; x += 18) {
-      A.circle(ctx, x, y, 1.6, "#ae825969");
-    }
     const { boards } = run.level;
     for (const [i, board] of boards.entries()) {
       const m = run.masks[i], anim = motion?.b === i ? motion : null;
@@ -175,7 +214,8 @@
       } else if (m && !run.broken[i]) {
         let pose = anim?.hinge ? S.hinged(board, m, elapsed - 0.24) : S.poseOf(board, m);
         if (shaking && !reduce.matches) pose = { ...pose, x: pose.x + Math.sin(now * 0.085) * 1.7 };
-        A.panel(ctx, board, pose, m);
+        if (anim?.hinge || shaking) A.panel(ctx, board, pose, m);
+        else staticPanel(i, board, pose, m);
       }
       if (m && run.broken[i]) {
         for (let j = 0; j < 3; j++) if (m & (1 << j)) {
@@ -221,7 +261,7 @@
     return true;
   }
   function tool(id) {
-    if (motion) return;
+    if (motion) { say("正在拆卸 · 请稍候再用道具"); return; }
     if (!run.stock[id]) {
       if (run.ads[id]) { say("此道具补给已用完"); return; }
       ads = { id, returnTo: modal };
@@ -261,11 +301,13 @@
       return;
     }
     let covered = null, target;
+    const sx = canvas.clientWidth / W, sy = canvas.clientHeight / H;
     for (let b = boards.length - 1; b >= 0; b--) {
       for (let i = 0; i < 3; i++) {
         if (!(run.masks[b] & (1 << i))) continue;
-        const pos = S.pinPoint(boards[b], i), dist = Math.hypot(p.x - pos.x, p.y - pos.y);
-        if (dist > 16) continue;
+        const pos = S.pinPoint(boards[b], i), dx = p.x - pos.x, dy = p.y - pos.y;
+        const dist = Math.hypot(dx * sx, dy * sy);
+        if (dist > 22) continue;
         if (S.exposed(run.level, run.masks, run.broken, b, i)) {
           if (!target || dist < target.dist) target = { b, i, dist };
         } else covered ??= b;
@@ -291,8 +333,8 @@
 
   function complete(now) {
     if (run.status === "won") {
-      profile.best[selected] = Math.max(profile.best[selected] || 0, S.stars(run));
-      save(); show("won"); chime("won");
+      save((latest) => { latest.best[selected] = Math.max(latest.best[selected] || 0, S.stars(run)); });
+      show("won"); chime("won");
       sr.textContent = `工单完成，获得 ${S.stars(run)} 颗星`;
       if (!reduce.matches) confetti = Array.from({ length: 53 }, (_, i) => ({
         at: now, x: 49 + (i * 73) % 292, y: 251 + i % 22, vx: ((i * 19) % 181) - 90,
@@ -397,6 +439,7 @@
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (!backdrop || w !== canvas.width || h !== canvas.height) {
       canvas.width = w; canvas.height = h;
+      boardLayers = pegboard = null;
       ctx.setTransform(w / W, 0, 0, h / H, 0, 0);
       backdrop = ctx.createLinearGradient(0, 0, W, H);
       backdrop.addColorStop(0, "#faf0d8"); backdrop.addColorStop(1, "#e7c197");
@@ -407,7 +450,7 @@
     const r = canvas.getBoundingClientRect();
     return { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
   }
-  const at = (p) => buttons.findLast((b) => inRect(p, b));
+  const at = (p) => PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   canvas.addEventListener("pointerdown", (e) => {
     if (!e.isPrimary || e.button !== 0) return;
     const p = point(e);
@@ -419,7 +462,7 @@
     const p = point(e), b = at(p), held = down;
     down = null;
     if (Math.hypot(p.x - held.x, p.y - held.y) < 15) {
-      if (b && b.id === held.id) b.fn();
+      if (b && b.id === held.id) PocketArcade.activate(canvas, b, e);
       else if (!b && !held.id && screen === "workshop" && !modal && onBoard(p)) {
         if (!motion) playPoint(p);
         else if (queuedPoints.length < 4) {
@@ -439,10 +482,10 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && screen === "workshop" && (!modal || modal === "pause")) modal ? resume() : pause();
   });
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && screen === "workshop" && !modal) pause();
+  PocketArcade.onBackground(() => {
+    if (screen === "workshop" && !modal) pause();
   });
   new ResizeObserver(fit).observe(canvas);
   window.addEventListener("resize", fit);
   fit();
-})();
+});

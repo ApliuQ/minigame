@@ -1,10 +1,11 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
 
   const C = globalThis.TinySim, A = globalThis.TinyArt;
   const { W, H, HEROES, CAMP, SKILLS } = C;
   const { ink, muted, paper, cream, teal, gold, red, dark, mono } = A;
   const canvas = document.querySelector("canvas");
+  PocketArcade.guardRestarts(canvas);
   const ctx = canvas.getContext("2d", { alpha: false });
   const announcer = document.querySelector("#announcement");
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
@@ -40,10 +41,10 @@
     damageLabels.set(label, image);
     return image;
   }
-  let profile = C.profileFrom();
-  try { profile = C.profileFrom(JSON.parse(localStorage.getItem(saveKey)) ?? {}); } catch {}
+  let profile = PocketArcade.readSave(saveKey,C.profileFrom);
 
   let scene = "home", modal = null, run, summary, audio, pointer, stick, backdrop;
+  let cssWidth = W, cssHeight = H;
   let frame = null, previous = 0, bank = 0, shakeUntil = 0, hitUntil = 0;
   let message = "", messageUntil = 0, noticeTimer;
   let hits = [], moving = false, teachStick = false, stickHintUntil = 0;
@@ -52,9 +53,9 @@
   function invalidate() {
     if (frame === null) frame = requestAnimationFrame(render);
   }
-  function persist() {
-    try { localStorage.setItem(saveKey, JSON.stringify(profile)); } catch {}
-  }
+  const persist = PocketArcade.saveStore(saveKey,C.profileFrom,(latest) => {
+    profile = latest; syncSound(); invalidate();
+  });
   function clearInput() {
     pointer = null; stick = null; keys.clear();
   }
@@ -87,11 +88,18 @@
     show(null);
   }
   function lobby() { location.href = "../../index.html"; }
+  let abandon;
+  function leave(action) {
+    if (run.kills<6 && run.time<12 && !run.lootCoins) return action();
+    abandon=action; show("abandon");
+  }
   function toggleSound() {
-    profile.mute = !profile.mute;
-    persist();
+    persist((latest) => { latest.mute = !latest.mute; });
     if (!profile.mute) sound("tap");
     say(profile.mute ? "音效已关闭" : "音效已开启");
+  }
+  function syncSound() {
+    PocketArcade.mute(audio,profile.mute);
   }
   function sound(kind) {
     if (profile.mute) return;
@@ -99,7 +107,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const notes = {
         tap: [494], begin: [392, 494, 587], level: [523, 659, 784, 1047], hit: [440],
         hurt: [197, 148], result: [523, 440, 392], loot: [587, 784], boss: [196, 247, 175],
@@ -113,15 +121,14 @@
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.exponentialRampToValueAtTime(kind === "hit" ? 0.035 : 0.083, start + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.001, end);
-        osc.connect(gain).connect(audio.destination);
+        osc.connect(gain).connect(PocketArcade.output(audio));
         osc.onended = () => { osc.disconnect(); gain.disconnect(); };
         osc.start(start); osc.stop(end);
       });
     } catch {}
   }
   function settle() {
-    summary = C.settle(run, profile);
-    persist();
+    summary = persist((latest) => C.settle(run, latest));
     show("result");
     say(run.status === "won" ? "守林成功！" : "本局已结算");
     sound(run.status === "won" ? "level" : "result");
@@ -129,6 +136,11 @@
   function applyEvent(event, now) {
     if (event.type === "result") { settle(); return; }
     if (event.type === "level") { sound("level"); return; }
+    if (event.type === "supply") {
+      say(`自动补给 · +12 金币${event.heal ? ` · +${event.heal} 生命` : ""}`);
+      sound("loot");
+      return;
+    }
     if (event.type === "hurt") {
       hitUntil = now + 155;
       if (!reduced.matches) shakeUntil = now + 145;
@@ -182,14 +194,14 @@
 
   function centered(label, y, opts) { A.text(ctx, label, W / 2, y, { ...opts, align: "center" }); }
   function time(value) { const n = Math.floor(value + 1e-7); return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`; }
-  function inside(p, b) { return p.x >= b.x && p.y >= b.y && p.x < b.x + b.w && p.y < b.y + b.h; }
   function button(id, x, y, w, h, label, perform, options = {}) {
-    const { fill = cream, color = ink, stroke = "#aaa477", size = 16, radius = 14, depth = false } = options;
+    const { fill = cream, color = ink, stroke = "#aaa477", size = 16, radius = 14, depth = false, minTouch = 0 } = options;
     const down = pointer?.hit === id;
     if (depth) A.box(ctx, x, y + 4, w, h, radius, "#204942");
     A.box(ctx, x, y + (down ? 2 : 0), w, h, radius, fill, stroke);
     if (label) A.text(ctx, label, x + w / 2, y + h / 2 + (down ? 2 : 0), { size, color, align: "center", weight: 800 });
-    hits.push({ id, x, y, w, h, perform });
+    const hw = Math.max(w, minTouch * W / cssWidth), hh = Math.max(h, minTouch * H / cssHeight);
+    hits.push({ id, x: x + (w - hw) / 2, y: y + (h - hh) / 2, w: hw, h: hh, perform });
   }
   function primary(id, y, text, run) {
     button(id, 47, y, 296, 50, text, run, { fill: teal, color: cream, stroke: dark, depth: true });
@@ -197,7 +209,7 @@
   function secondary(id, y, text, run) { button(id, 47, y, 296, 44, text, run); }
 
   function soundButton(x, y) {
-    button("sound", x, y, 44, 42, "", toggleSound, { radius: 12 });
+    button("sound", x, y, 44, 42, "", toggleSound, { radius: 12, minTouch: 44 });
     ctx.save(); ctx.translate(x + 9, y + 8);
     A.path(ctx, "M2 9 H8 L14 4 V22 L8 17 H2 Z", teal);
     A.path(ctx, profile.mute ? "M18 10 L24 16 M24 10 L18 16" : "M17 8 Q23 13 17 18 M21 5 Q30 13 21 21", null, teal, 1.6);
@@ -338,7 +350,7 @@
     A.box(ctx, 105, 50, 68, 29, 12, "#d3e2ac", "#9caf78");
     A.text(ctx, `波次 ${run.wave}/5`, 139, 65, { size: 12, weight: 900, align: "center" });
     A.text(ctx, `${run.kills} 击破`, 200, 65, { size: 13, weight: 900 });
-    button("pause", 269, 42, 44, 42, "", () => show("pause"), { radius: 12 });
+    button("pause", 263, 42, 44, 42, "", () => show("pause"), { radius: 12, minTouch: 44 });
     A.box(ctx, 285, 54, 4, 18, 1.6, teal);
     A.box(ctx, 294, 54, 4, 18, 1.6, teal);
     soundButton(322, 42);
@@ -390,20 +402,23 @@
     run.options.forEach((id, index) => {
       const item = SKILLS[id], y = 290 + 93 * index;
       const rank = run.ranks[id];
+      const weapon = item.pair ? item : C.WEAPONS.map((id) => SKILLS[id]).find((skill) => skill.pair === id);
       button(`pick-${index}`, 43, y, 304, 78, "", () => choose(index), { fill: cream, radius: 14 });
       A.box(ctx, 55, y + 16, 46, 46, 12, item.color, "#9d946a");
       A.glyph(ctx, id, 78, y + 39, 1.02);
       A.text(ctx, item.name, 113, y + 22, { size: 18, weight: 900 });
-      A.text(ctx, item.desc, 113, y + 52, { size: 11, color: muted });
+      A.text(ctx, item.desc, 113, y + (weapon ? 44 : 52), { size: 11, color: muted });
+      if (weapon) A.text(ctx, `${weapon.name} Lv.${weapon.max} + ${SKILLS[weapon.pair].name} Lv.2 → ${weapon.evo}`,
+        113, y + 62, { size: 10, color: teal, weight: 700 });
       A.text(ctx, rank ? `Lv.${rank + 1}` : item.max ? "新" : "补给", 330, y + 23,
         { size: 11, color: teal, align: "right", weight: 900 });
     });
     centered("选一项马上生效", 584, { size: 11, color: muted });
   }
   function buy(id) {
-    if (CAMP[id] && profile.perks[id] >= 5) { say("这项强化已满级"); return; }
-    if (C.purchase(profile, id)) {
-      persist();
+    const bought = persist((latest) => CAMP[id] && latest.perks[id] >= 5 ? "max" : C.purchase(latest, id));
+    if (bought === "max") { say("这项强化已满级"); return; }
+    if (bought) {
       say(CAMP[id] ? "营地强化成功" : `已派出${HEROES.find((hero) => hero.id === id).name}`);
       sound("loot");
     } else say("金币不足，先出发守林吧");
@@ -444,12 +459,17 @@
     panel(195, 427);
     A.ellipse(ctx, 195, 254, 35, 35, "#d7e1ab");
     A.sprite(ctx, run.hero.id, 195, 258, 88);
-    if (modal === "pause") {
+    if (modal === "abandon") {
+      centered("放弃本局？",317,{ size:29,weight:900 });
+      centered("未结算的金币将丢失",369,{ size:15,color:muted });
+      primary("keep",407,"继续保留本局",() => show("pause"));
+      secondary("confirm",490,"确认放弃",abandon);
+    } else if (modal === "pause") {
       centered("歇一会儿", 317, { size: 31, weight: 900 });
       primary("resume", 351, "继续守林", () => show(null));
-      secondary("restart", 422, "重新出发", fresh);
-      secondary("home", 476, "返回营地", home);
-      secondary("lobby", 530, "返回游戏大厅", lobby);
+      secondary("restart", 422, "重新出发", () => leave(fresh));
+      secondary("home", 476, "返回营地", () => leave(home));
+      secondary("lobby", 530, "返回游戏大厅", () => leave(lobby));
     } else {
       centered(run.status === "won" ? "草甸守住啦！" : "今日巡林结束", 317, { size: 31, weight: 900 });
       centered(`存活 ${time(run.time)}  /  击破 ${run.kills}`, 357, { color: teal, size: 17, weight: 800 });
@@ -485,6 +505,8 @@
   }
   function fit() {
     const r = canvas.getBoundingClientRect(), dpr = Math.min(3, devicePixelRatio || 1);
+    if (r.width !== cssWidth || r.height !== cssHeight) { pointer = stick = null; }
+    cssWidth = r.width || W; cssHeight = r.height || H;
     const w = Math.max(1, Math.round(r.width * dpr)), h = Math.max(1, Math.round(r.height * dpr));
     if (!backdrop || w !== canvas.width || h !== canvas.height) {
       canvas.width = w; canvas.height = h;
@@ -500,7 +522,7 @@
     const r = canvas.getBoundingClientRect();
     return { x: (event.clientX - r.left) / r.width * W, y: (event.clientY - r.top) / r.height * H };
   }
-  function at(point) { return hits.findLast((item) => inside(point, item)); }
+  function at(point) { return PocketArcade.targetAt(canvas, W, H, hits, point.x, point.y); }
   function arena(point) { return scene === "field" && !modal && point.y >= TOP && point.y <= BOTTOM; }
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -523,7 +545,7 @@
     if (pointer?.id !== event.pointerId) return;
     const held = pointer, hit = at(point(event));
     pointer = null; stick = null;
-    if (hit && hit.id === held.hit) hit.perform();
+    if (hit && hit.id === held.hit) PocketArcade.activate(canvas, hit, event);
     invalidate();
   });
   function cancel(event) {
@@ -540,10 +562,10 @@
     }
   });
   document.addEventListener("keyup", (event) => keys.delete(event.key.toLowerCase()));
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && scene === "field" && !modal) show("pause");
+  PocketArcade.onBackground(() => {
+    if (scene === "field" && !modal) show("pause");
   });
   new ResizeObserver(fit).observe(canvas);
   window.addEventListener("resize", fit);
   fit();
-})();
+});

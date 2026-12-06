@@ -1,15 +1,14 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const B=globalThis.BeatCat,A=globalThis.BeatCatArt,canvas=document.querySelector("canvas");
+  PocketArcade.guardRestarts(canvas);
   const ctx=canvas.getContext("2d",{alpha:false}),sr=document.querySelector("#announcement");
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const W=390,H=820,X=20,LANE=87.5,TOP=260,LINE=680,SPEED=280;
   const cream="#fff0e1",muted="#cbb8dc",gold="#ffd97f",pink="#ffa8bd",cyan="#85ebdd";
   const colors=["#ffa5bc","#a9c4ff","#b5ebc1","#dfabff"];
   const tiers=["轻拍","律动","狂热"],key="pocket-arcade:beat-cat:v1";
-  let raw;
-  try { raw=JSON.parse(localStorage.getItem(key)); } catch {}
-  const s={
+  const normalize=(raw)=>({
     unlocked:Number.isInteger(raw?.unlocked)?Math.max(1,Math.min(B.songs.length,raw.unlocked)):1,
     best:Array.from({length:B.songs.length*3},(_,i)=>{
       const row=raw?.best?.[i];
@@ -18,24 +17,25 @@
     }),
     offset:Number.isInteger(raw?.offset)?Math.max(-180,Math.min(180,raw.offset)):0,
     mute:raw?.mute===true,
-  };
+  });
+  let s=PocketArcade.readSave(key,normalize),runOffset=s.offset;
   let screen="home",selected=0,difficulty=0,buttons=[],frame=null,pressing=null,ctxAudio,synth,busy=false;
   let run=null,start=0,position=0,resumeEnd=0,flash=[],verdict=null,cal=null,report=null,note="",until=0;
   let dance=0,milestone=null;
   const fingers=new Map();
-  const save=()=>{ try { localStorage.setItem(key,JSON.stringify(s)); } catch {} };
+  const save=PocketArcade.saveStore(key,normalize,(latest)=>{ s=latest; synth?.mute(s.mute); paint(); });
   const paint=()=>{ if(frame===null&&!document.hidden) frame=requestAnimationFrame(draw); };
   const say=(text)=>{ sr.textContent=text; note=text; until=performance.now()+2500; paint(); };
   const box=(...args)=>A.box(ctx,...args);
   const song=()=>B.songs[selected];
-  const songTime=()=>ctxAudio.currentTime-start-s.offset/1000;
+  const songTime=()=>ctxAudio.currentTime-start-runOffset/1000;
   const center=(lane)=>X+(lane+.5)*LANE;
   const laneAt=(x)=>Math.floor((x-X)/LANE);
   const best=()=>s.best[selected*3+difficulty];
   const displayScore=(n)=>String(n).padStart(7,"0");
   const offsetLabel=()=>`${s.offset>0?"+":""}${s.offset} ms`;
   function text(value,x,y,size=14,color=cream,align="left",weight=750,width=350) {
-    ctx.font=`${weight} ${size}px "Microsoft YaHei", "PingFang SC", sans-serif`;
+    ctx.font=`${weight} ${size}px "Pocket CJK", "Microsoft YaHei", "PingFang SC", sans-serif`;
     ctx.textBaseline="middle"; ctx.textAlign=align; ctx.fillStyle=color; ctx.fillText(value,x,y,width);
   }
   const mid=(value,y,size,color,weight,width)=>text(value,195,y,size,color,"center",weight,width);
@@ -54,7 +54,7 @@
     try {
       ctxAudio??=new AudioContext();
       synth??=globalThis.BeatCatAudio.synth(ctxAudio);
-      await ctxAudio.resume();
+      if (!await PocketArcade.resumeAudio(ctxAudio)) return;
       if(document.hidden) return;
       synth.mute(s.mute); action();
     } catch { say("音频未启动 · 请检查浏览器声音设置再试"); }
@@ -62,7 +62,7 @@
   }
   function begin() {
     withAudio(()=>{
-      run=B.create(song(),difficulty); report=null; verdict=null; flash=[]; until=0; dance=0; milestone=null;
+      run=B.create(song(),difficulty); runOffset=s.offset; report=null; verdict=null; flash=[]; until=0; dance=0; milestone=null;
       start=synth.play(song(),0); go("play"); sr.textContent=`${song().name} · 准备`;
     });
   }
@@ -82,14 +82,17 @@
   function settle() {
     const score=B.score(run),grade=B.gradeFor(score/1e6);
     const full=run.status==="finished"&&run.best===run.notes.length;
-    const old=best();
-    if(!old||score>old.score||full&&!old.full) {
-      s.best[selected*3+difficulty]=score>=(old?.score??0)?{score,grade,full:full||old?.full===true}:{...old,full};
-    }
-    const unlock=run.status==="finished"&&score>=680000&&selected===s.unlocked-1&&s.unlocked<B.songs.length;
-    if(unlock) s.unlocked++;
+    const unlock=save((latest)=>{
+      const key=selected*3+difficulty,old=latest.best[key];
+      if(!old||score>old.score||full&&!old.full) {
+        latest.best[key]=score>=(old?.score??0)?{score,grade,full:full||old?.full===true}:{...old,full};
+      }
+      const unlock=run.status==="finished"&&score>=680000&&selected===latest.unlocked-1&&latest.unlocked<B.songs.length;
+      if(unlock) latest.unlocked++;
+      return unlock;
+    });
     report={score,grade,full,unlock,...B.stats(run)};
-    synth.stop(); save(); go("result");
+    synth.stop(); go("result");
     sr.textContent=`${grade} 评级 · ${score} 分${full?" · 全连":""}`;
   }
   function startCalibration() {
@@ -114,12 +117,12 @@
     sr.textContent=cal.offset===null?"有效样本不足，再试一次":`建议补偿 ${cal.offset} 毫秒`;
   }
   function changeOffset(delta) {
-    s.offset=Math.max(-180,Math.min(180,s.offset+delta)); save(); paint();
+    save((latest)=>{ latest.offset=Math.max(-180,Math.min(180,latest.offset+delta)); });
   }
   function mainMenu() {
     text("口袋游乐场  /  BEAT CAT",22,27,10,muted);
     button("volume",316,40,52,37,s.mute?"静音":"音效",()=>{
-      s.mute=!s.mute; synth?.mute(s.mute); save(); say(s.mute?"已静音":"音效开启");
+      save((latest)=>{ latest.mute=!latest.mute; }); say(s.mute?"已静音":"音效开启");
     });
     text("节奏喵喵",21,75,39);
     text("和猫咪一起，踩准每一拍",23,116,14,muted);
@@ -283,7 +286,7 @@
     button("sample",37,517,153,44,"播放八拍 / 重测",startCalibration);
     button("apply",201,517,153,44,"应用建议",()=>{
       if(cal?.offset==null) return say("先测到至少四个有效样本");
-      s.offset=cal.offset; save(); say(`已保存补偿 ${offsetLabel()}`);
+      save((latest)=>{ latest.offset=cal.offset; }); say(`已保存补偿 ${offsetLabel()}`);
     },cal?.offset!=null?cyan:"#413354",cal?.offset!=null?"#291e3d":cream);
     button("minus",37,589,77,43,"−5 ms",()=>changeOffset(-5));
     mid(offsetLabel(),610,17);
@@ -332,7 +335,7 @@
     const dpr=Math.min(3,devicePixelRatio||1),w=Math.round(W*dpr),h=Math.round(H*dpr);
     if(canvas.width!==w||canvas.height!==h) { canvas.width=w; canvas.height=h; }
     ctx.setTransform(dpr,0,0,dpr,0,0);
-    const t=screen==="play"?songTime():position-s.offset/1000;
+    const t=screen==="play"?songTime():position-runOffset/1000;
     const phase=(t-B.INTRO)/B.beat(song());
     A.backdrop(ctx,song().color,screen==="play"&&!reduced.matches&&phase>=0?1-(phase-Math.floor(phase)):0);
     if(screen==="home") mainMenu();
@@ -357,7 +360,7 @@
     const r=canvas.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
   }
-  const atButton=({x,y})=>buttons.find((b)=>x>=b.x&&y>=b.y&&x<b.x+b.w&&y<b.y+b.h);
+  const atButton=({x,y})=> PocketArcade.targetAt(canvas, W, H, buttons, x, y);
   canvas.addEventListener("pointerdown",(e)=>{
     if(e.button!==0) return;
     const p=point(e),button=atButton(p);
@@ -392,7 +395,7 @@
     if(pressing?.id===e.pointerId) {
       const held=pressing; pressing=null;
       const b=atButton(point(e));
-      if(!cancelled&&b?.id===held.button) b.fn();
+      if(!cancelled&&b?.id===held.button) PocketArcade.activate(canvas, b, e);
     }
     const finger=fingers.get(e.pointerId);
     if(finger) {
@@ -405,13 +408,12 @@
   canvas.addEventListener("pointerup",(e)=>release(e,false));
   canvas.addEventListener("pointercancel",(e)=>release(e,true));
   canvas.addEventListener("lostpointercapture",(e)=>release(e,true));
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden) {
-      pressing=null;
-      if(screen==="calibrate"&&cal&&!cal.done) { synth.stop(); cal=null; }
-      pause();
-    } else paint();
+  PocketArcade.onBackground(()=>{
+    pressing=null;
+    if(screen==="calibrate"&&cal&&!cal.done) { synth.stop(); cal=null; }
+    pause();
   });
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) paint(); });
   window.addEventListener("pagehide",()=>synth?.stop());
   paint();
-})();
+});

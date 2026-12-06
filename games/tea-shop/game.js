@@ -1,25 +1,35 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S = globalThis.Tea,A = globalThis.TeaArt,W = 390,H = 820;
   const { ink,muted,cream,berry,green,dark,mono } = A;
   const canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d",{ alpha:false });
+  PocketArcade.guardRestarts(canvas);
   const notice = document.querySelector("#announcement"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const KEY = "pocket-arcade:tea-shop:v1", COUNTER_Y = 382, STATION_Y = 493;
-  let profile = S.profileFrom();
-  try { profile = S.profileFrom(JSON.parse(localStorage.getItem(KEY))); } catch {}
+  const KEY = "pocket-arcade:tea-shop:v1", COUNTER_Y = 382, STATION_Y = 468, STATION_STEP = 55;
+  let profile = PocketArcade.readSave(KEY,S.profileFrom);
   let screen = "home", modal, run, selection = -1, frame = null, previous = 0, down, drag, buttons = [], audio;
   let beat = 0,nextNote = 0, floaters = [], note = "", noteUntil = 0, dayPage = 0;
   const letters = new Map(S.MENU.flatMap((station) => station.options.map(([id,name,short]) => [id,{ name,short }])));
   const kinds = { normal:"#ede1e9",vip:"#ffe0a4",double:"#d5e7f0",picky:"#ffd4ca" };
   const clients = [0,1,2].map((i) => ({ x:15+i*121,y:153,w:118,h:174 }));
-  const save = () => { try { localStorage.setItem(KEY,JSON.stringify(profile)); } catch {} };
+  let abandon;
   const lobby = () => { location.href = "../../index.html"; };
   const paint = () => { if (frame === null) frame = requestAnimationFrame(draw); };
+  const save = PocketArcade.saveStore(KEY,S.profileFrom,(latest) => {
+    profile = latest;
+    PocketArcade.mute(audio,profile.mute);
+    paint();
+  });
   function say(value) {
     note = value; noteUntil = performance.now()+2800; notice.textContent = value; paint();
   }
   function show(value) { modal = value; down = drag = null; previous = 0; paint(); }
   function home() { screen = "home"; run = null; noteUntil = 0; show(null); }
+  function leave(action) {
+    if (!run.earned) { action(); return; }
+    abandon = action;
+    show("abandon");
+  }
   function play(day = S.unlocked(profile)) {
     run = S.create(day,profile.gear); selection = -1; floaters = []; beat = 0; nextNote = 0;
     screen = "shop"; show(null);
@@ -31,7 +41,7 @@
     const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
     if (profile.mute || !Audio) return null;
     audio ??= new Audio();
-    if (audio.state === "suspended") void audio.resume().catch(() => {});
+    void PocketArcade.resumeAudio(audio).catch(()=>{});
     return audio;
   }
   function tone(a,f,start,len,volume,wave = "sine") {
@@ -40,7 +50,7 @@
     amp.gain.setValueAtTime(.001,start);
     amp.gain.exponentialRampToValueAtTime(volume,start+.012);
     amp.gain.exponentialRampToValueAtTime(.001,start+len);
-    osc.connect(amp); amp.connect(a.destination);
+    osc.connect(amp); amp.connect(PocketArcade.output(a));
     osc.onended = () => { osc.disconnect(); amp.disconnect(); };
     osc.start(start); osc.stop(start+len);
   }
@@ -79,7 +89,7 @@
     if (selection !== -1 && !run.counter[selection]) selection = -1;
     if (drag && !run.counter[drag.slot]) drag = null;
     if (run.status === "closed") {
-      S.settle(run,profile); save(); sound("close");
+      save((latest) => S.settle(run,latest)); sound("close");
       say(`打烊 · ${S.stars(run)} 星 · 收入 ${run.earned}`); show("result");
     } else music();
   }
@@ -101,7 +111,8 @@
   function back(y,label,fn) { button(`back-${y}`,47,y,296,38,label,fn); }
   function mute(y) {
     button("mute",326,y,42,38,profile.mute ? "♫×" : "♫",() => {
-      profile.mute = !profile.mute; save(); sound("click");
+      save((latest) => { latest.mute = !latest.mute; });
+      PocketArcade.mute(audio, profile.mute); sound("click");
       say(profile.mute ? "音效与伴奏已关闭" : "音效与伴奏已开启");
     },{ size:profile.mute ? 13 : 18 });
   }
@@ -172,7 +183,7 @@
   }
   function trayRect(i) {
     const w = 340/run.counter.length;
-    return { x:25+i*w,y:COUNTER_Y,w:w-5,h:81 };
+    return { x:25+i*w,y:COUNTER_Y,w:w-5,h:76 };
   }
   function workAt(station,value) {
     const placed = S.work(run,station,value,selection);
@@ -198,7 +209,7 @@
   function drawStations() {
     const day = run.level.day;
     for (const [station,{ key,name }] of S.MENU.entries()) {
-      const y = STATION_Y+station*43;
+      const y = STATION_Y+station*STATION_STEP;
       const options = S.choices(day,station), busy = run.counter.some((c) => c?.job?.station === station);
       box(19,y-1,352,39,9,station % 2 ? "#f1dce3" : "#fae4df","#d2afc2");
       text(name,28,y+18,{ size:12,color:busy ? berry : ink });
@@ -208,7 +219,7 @@
       }
       for (const [i,[value,label]] of options.entries()) {
         const able = S.canWork(run,station,value,selection);
-        button(`${key}-${value}`,95+i*66,y+4,61,29,label,able ? () => workAt(station,value) : null,
+        button(`${key}-${value}`,95+i*66,y+4,61,29,label,() => workAt(station,value),
           { fill:able ? A.palette[value] : "#e6d3dd",color:able ? ink : "#725e79",edge:able ? "#a77395" : "#c4a9bb",size:11,r:7 });
       }
     }
@@ -248,7 +259,7 @@
       ctx.globalAlpha = 1;
     }
     const message = now < noteUntil ? note : drag ? "按小票送餐 · 松开在空白处可取消" : "奶茶顺序：杯 · 茶 · 料 · 温 · 封";
-    text(message,21,779,{ size:11,color:muted });
+    text(message,21,807,{ size:11,color:muted });
     if (drag && run.counter[drag.slot]) A.drink(ctx,drag.x,drag.y-32,1.13,run.counter[drag.slot]);
   }
   function panel(y,h,title,caption) {
@@ -276,7 +287,9 @@
       S.GEAR.forEach((item,i) => {
         const y = 229+i*70, n = profile.gear[item.id], price = item.price[n];
         button(item.id,43,y,304,60,"",price ? () => {
-          if (S.buy(profile,item.id)) { save(); sound("serve"); say(`已升级：${item.name}`); }
+          let bought;
+          save((latest) => { bought = S.buy(latest,item.id); });
+          if (bought) { sound("serve"); say(`已升级：${item.name}`); }
           else say("金币不够，再营业一天吧");
         } : null,{ fill:"#f3dce1" });
         text(item.name,56,y+19,{ size:14 });
@@ -288,8 +301,12 @@
     } else if (modal === "pause") {
       panel(223,370,"休息一会儿","时间和顾客的耐心都已暂停");
       primary("resume",335,"继续营业",() => show(null));
-      back(403,"重新开始今天",() => play(run.level.day));
-      back(453,"返回首页",home); back(503,"返回游戏大厅",lobby);
+      back(403,"重新开始今天",() => leave(() => play(run.level.day)));
+      back(453,"返回首页",() => leave(home)); back(503,"返回游戏大厅",() => leave(lobby));
+    } else if (modal === "abandon") {
+      panel(263,285,"放弃今日营业？",`已赚 ${run.earned} 金币将不计入`);
+      primary("keep",370,"保留今日营业",() => { abandon = null; show("pause"); });
+      back(442,"确认放弃",() => { const action = abandon; abandon = null; action(); });
     } else {
       const n = S.stars(run),day = run.level.day;
       panel(185,493,n ? "今天辛苦啦！" : "今天先歇歇","已打烊 · 今日小票");
@@ -324,7 +341,7 @@
     const r = canvas.getBoundingClientRect();
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const hit = (p) => buttons.findLast((b) => inside(p,b));
+  const hit = (p) => PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   function trayHit(p) {
     return !modal && screen === "shop" ? run.counter.findIndex((item,i) => item && inside(p,trayRect(i))) : -1;
   }
@@ -355,15 +372,16 @@
         if (customer?.patience > 0) S.serve(run,finished.slot,slot);
         else say("这里没有客人 · 成品已放回出餐台");
       }
-    } else if (b && b.id === pressed) b.fn();
+    } else if (b && b.id === pressed) PocketArcade.activate(canvas, b, e);
     paint();
   });
   function cancel(e) { if (e.pointerId === down?.id) { down = drag = null; paint(); } }
   canvas.addEventListener("pointercancel",cancel);
   canvas.addEventListener("lostpointercapture",cancel);
-  document.addEventListener("visibilitychange",() => { if (document.hidden && screen === "shop" && !modal) show("pause"); });
+  PocketArcade.onBackground(() => { if (screen === "shop" && !modal) show("pause"); });
   window.addEventListener("keydown",(e) => {
+    if (e.key === "Escape" && modal === "abandon") { abandon = null; show("pause"); return; }
     if (e.key === "Escape" && screen === "shop" && (!modal || modal === "pause")) show(modal ? null : "pause");
   });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

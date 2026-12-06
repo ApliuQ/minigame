@@ -35,7 +35,7 @@
 | --- | --- |
 | <img src="docs/screenshots/cat-tile-stacked.png" width="260" alt="第 3 关进行中，压暗的牌被挡住，槽里已有两张同款瓷牌"> | <img src="docs/screenshots/cat-tile-result.png" width="260" alt="第 3 关清空全部瓷牌后获得三星结算"> |
 
-收集槽占用 5 格时会显示[危险提示](docs/screenshots/cat-tile-endless-danger.png)。
+收集槽占用 5 格时会显示[危险提示](docs/screenshots/cat-tile-endless-danger.png)。无效的存档字段会被跳过，仍可正常[通关结算](docs/screenshots/cat-tile-recovered-save.png)。切后台不丢失已确认的[模拟补给](docs/screenshots/cat-tile-reward-resumed.png)，暂存或洗牌清除撤回记录时会[说明原因](docs/screenshots/cat-tile-stash-undo-note.png)。使用 `CAT_TILE_PERF=1` 运行 `node --test tests/cat-tile.browser.test.mjs` 可测[第 20 关](docs/screenshots/cat-tile-level20-opening.png)从松手事件到 Canvas 绘制完成的延迟。
 
 ### 星球合成
 
@@ -45,7 +45,7 @@
 | --- | --- |
 | <img src="docs/screenshots/star-merge-flight.png" width="260" alt="采集舱中完成地球合成，显示瞄准线、下一颗月球以及两连冲击波"> | <img src="docs/screenshots/star-merge-result.png" width="260" alt="天体越过警戒线超时，结算显示 421 分和再玩、分享入口"> |
 
-瞄准时拖出舱体会显示[松手取消](docs/screenshots/star-merge-cancel-drop.png)；拖回舱内仍可投放。
+瞄准时拖出舱体会显示[松手取消](docs/screenshots/star-merge-cancel-drop.png)；拖回舱内仍可投放。重开后的短暂防误触不会把连续点击当成投放。切后台会保留[图鉴](docs/screenshots/star-merge-atlas-retained.png)及已确认的[模拟补给](docs/screenshots/star-merge-reward-resumed.png)。使用 `STAR_MERGE_PERF=1` 运行 `node --test tests/star-merge.browser.test.mjs` 可复测 44 球密集场景。
 
 ### 萌兵割草
 
@@ -55,7 +55,7 @@
 | --- | --- | --- |
 | <img src="docs/screenshots/tiny-survivor-field.png" width="200" alt="拖动浮动摇杆，小鸡斥候在草甸上移动"> | <img src="docs/screenshots/tiny-survivor-upgrade.png" width="200" alt="拾取经验升级后，从三项守林秘籍中选择一项"> | <img src="docs/screenshots/tiny-survivor-result.png" width="200" alt="巡林结算，显示存活时间、击破数和金币"> |
 
-新手静止受伤时会[突出摇杆](docs/screenshots/tiny-survivor-first-hurt.png)；结算的「回营地强化」直接打开强化面板。
+新手静止受伤时会[突出摇杆](docs/screenshots/tiny-survivor-first-hurt.png)；结算的「回营地强化」直接打开强化面板。升级卡显示进化搭配和等级要求，所有技能满级后拾取经验会自动换成补给，不再弹窗中断首领战。音效、结算和购买都会先读取最新存档，避免旧标签页覆盖其他标签页的进度。
 
 性能验收用 Playwright 的桌面 Chromium 移动视口（390×844，DPR 2）连续采样 5 秒：至少 324 名同屏敌人，帧间隔 p95 ≤ 20 ms。验收环境为 Windows Server 2022、Chromium 156、NVIDIA Tesla T4（GRID 596.86 / WDDM，Canvas 2D 和光栅化已启用硬件加速）。游戏场景在逻辑分辨率下批量绘制缓存精灵，再合成到高 DPI 画布，界面文字保持原分辨率。另有 300 秒固定步长模拟，持续验证 320+ 敌人及对象池复用。未在手机真机或微信／小红书原生包上验证。
 
@@ -67,9 +67,11 @@
 | --- | --- |
 | <img src="docs/screenshots/screw-jam-workshop.png" width="260" alt="第三工单中叠板只剩一颗螺丝，板子绕它摆动，下面露出其它彩钉"> | <img src="docs/screenshots/screw-jam-result.png" width="260" alt="第三工单结算显示三颗星与庆祝彩带"> |
 
-Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；另验证了[连续点按排队](docs/screenshots/screw-jam-queued.png)，掉落动画结束后才重新检查并执行下一次点击。未验证手机真机或微信／小红书原生包。
+Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；另验证了[连续点按排队](docs/screenshots/screw-jam-queued.png)，掉落动画结束后才重新检查并执行下一次点击。拔钉时点道具会[提示稍候](docs/screenshots/screw-jam-busy-tool.png)。以 `SCREW_JAM_PERF=1` 运行 `node --test tests/screw-jam.browser.test.mjs` 可复测 [第 30 单](docs/screenshots/screw-jam-order-30-review.png) 的动画帧间隔。未验证手机真机或微信／小红书原生包。
 
 ### 黑洞大胃王
+
+街区对战开局有 [8 秒护盾提示](docs/screenshots/hole-city-arena-shield.png)，前 20 秒对手不会追吞玩家。附近有能吞掉玩家的大洞时会出现[红色边缘预警](docs/screenshots/hole-city-arena-warning.png)，出局后底部改为[观战说明](docs/screenshots/hole-city-arena-spectator.png)。
 
 按住街区拖动浮动摇杆，先吞比洞口小的路锥、行人和消防栓，再长大吞汽车、货车和房子。太大的活动物会被推开，树木和房屋会挡路。吞入的物件会倾斜、下坠缩小；连吞有飘字，吃大件会短暂屏震。120 秒街区对战有四个离线 AI：大洞会追吞小洞，时间到按洞的大小排行，出局后可观战。经典模式有市区、公园、海滩、夜市、农场等十张种子地图，限时吃掉指定品类的目标比例。金币可在商店解锁纯外观皮肤，金币、皮肤、最高经验与关卡通关记录保存在当前浏览器。
 
@@ -83,7 +85,7 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 每批拿三块，随意选择摆放顺序。拖动时方块浮在手指上方，棋盘标出落点和将清除的行列；没有任何合法落点的块会变灰。一次清多线可拿额外分，连续多次放置都清线可叠加倍率，全盘清空再加 300 分。经典模式根据分数调整形状权重，每次发牌前以回溯模拟消行，保证至少有一种方案放完当批三块，但摆错位置仍可能结束游戏。
 
-宝石冒险有 30 关：在步数内消除指定颜色宝石所在的行列。卡死时若能继续，每局可模拟广告复活一次，清空中心九格；冒险中不补步、不计入新宝石。三套主题、经典最高分、通关记录和音效开关存于当前浏览器。
+宝石冒险有 30 关：在步数内消除指定颜色宝石所在的行列。卡死时仅在游戏找到通关路线后提供模拟复活，清空中心九格，不补步、不赠送宝石；否则[直接提示重新挑战](docs/screenshots/block-blast-adventure-revive-unavailable.png)。模拟复活期间切到后台会冻结倒计时，回到游戏后点「继续」再完成。三套主题、经典最高分、通关记录和音效开关存于当前浏览器。
 
 | 实测：拖放与清线预览 | 实测：清线与三连 | 实测：首关宝石结算 |
 | --- | --- | --- |
@@ -97,6 +99,8 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 每个营业日 90 秒，30 天逐步解锁新茶、小料、甜点机和急客 VIP、双份单及挑剔客。按出餐数评星，一星可解锁下一天。营业收入可以买提速、扩容、装修、自动递餐机和自动封口的猫店员。晚高峰程序化伴奏加快；星级、升级、余额和音效设置保存在本机。
 
+打烊前离开时，如果今天已有收入，会先[显示即将放弃的金额](docs/screenshots/tea-shop-confirm-abandon.png)；取消可继续营业。在另一标签页切换音效不会覆盖已结算的收入和星级。
+
 | 实测：制作台 | 实测：出餐飞币 | 实测：打烊结算 |
 | --- | --- | --- |
 | <img src="docs/screenshots/tea-shop-counter.png" width="200" alt="动物顾客与奶茶小票，茶底设备正在运行"> | <img src="docs/screenshots/tea-shop-service.png" width="200" alt="拖给动物顾客后显示出餐飞币及小费"> | <img src="docs/screenshots/tea-shop-result.png" width="200" alt="营业日结束后显示星级、出餐数量和金币收入"> |
@@ -107,11 +111,11 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 
 点空地建塔，选中塔查看射程、升级或卖出。豌豆点射、洋葱减速、辣椒群灼烧、玉米炮溅射、蘑菇贯穿破甲；注意辣椒和玉米炮打不到飞蛾。15 座菜园有独路、分岔、汇合和多入口，害虫包括快蚁、甲虫、飞蛾、分裂瓢虫、治疗蜂和虫王。查看预告后可提前出波赚金币，也可等自动开波。点击冰冻图标可全园控制，陨石需要点选落点；两项技能有冷却，支持 1×／2× 和暂停。
 
-守住菜篮按剩余生命评星：13–15 命三星，8–12 命两星，其余胜利一星。星级、关卡进度与音效开关保存在本机。平衡脚本用路径覆盖挑位，混合塔升级并按虫群释放技能；另用空阵和只种豌豆的策略对照。
+守住菜篮按剩余生命评星：13–15 命三星，8–12 命两星，其余胜利一星。星级、关卡进度与音效开关保存在本机；在另一标签页改音效也不会覆盖已拿到的星。平衡脚本用路径覆盖挑位，混合塔升级并按虫群释放技能；另用空阵和只种豌豆的策略对照。
 
 | 实测：建塔与射程 | 实测：陨石实战 | 实测：首关三星 |
 | --- | --- | --- |
-| <img src="docs/screenshots/veggie-defense-build.png" width="200" alt="选中空地后显示参考射程和五种蔬菜塔"> | <img src="docs/screenshots/veggie-defense-battle.png" width="200" alt="陨石落向菜园路径上的害虫"> | <img src="docs/screenshots/veggie-defense-result.png" width="200" alt="守住菜篮后的三星结算"> |
+| <img src="docs/screenshots/veggie-defense-build-roles.png" width="200" alt="建造面板比较蔬菜塔的价格、作用和可攻击目标"> | <img src="docs/screenshots/veggie-defense-battle.png" width="200" alt="陨石落向菜园路径上的害虫"> | <img src="docs/screenshots/veggie-defense-result.png" width="200" alt="守住菜篮后的三星结算"> |
 
 靠近种植位边缘时会选中最近的种植位，[混合波次预告](docs/screenshots/veggie-defense-mixed-preview.png)会同时显示对空和破甲提示。另见[多入口实战](docs/screenshots/veggie-defense-late-field.png)与[失守结算](docs/screenshots/veggie-defense-late-failed.png)。在桌面 Chromium 移动视口用 Playwright 触控并加快浏览器时钟进行试玩，未在手机真机或微信／小红书原生宿主测试。
 
@@ -120,6 +124,8 @@ Playwright 在桌面 Chromium 移动视口中用触控完成前三个工单；�
 从底部发射区任意横向位置向上拖动，沿两段反弹虚线瞄准，松手逐颗发射。拾取 `+1` 光环能增加后续回合的弹珠数。弹珠回到底部后，砖阵下降一格；最靠下的危险区域会提前亮红，砖阵触底结算。可以切换 1×／2×／4×，或提前一键收回（未发出的弹珠也会取消）。砖块碰撞使用连续扫掠检测。
 
 每五回合从三件遗物中选一件，12 种效果可叠级组合。砖阵包含炸弹、护盾、移动、治疗和钻石金币砖；每 25 回合出现能治疗邻砖、回血和召唤护盾砖的 Boss。击碎砖块赚金币，买纯外观涂装或扩充起始遗物池；金币、装备及最高回合保存在本机。
+
+多次拾取和碎砖奖励合并显示在[棋盘上方](docs/screenshots/ball-rogue-feedback.png)，不遮住砖块血量。
 
 | 实测：两段反弹预判 | 实测：连发与拾取 | 实测：遗物三选一 |
 | --- | --- | --- |
@@ -161,7 +167,7 @@ Playwright 使用桌面 Chromium 的移动触屏视口及虚拟时钟，记录�
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/snake-io-arena.png" width="177" alt="开局的小地图、长度榜和同屏对手"> | <img src="docs/screenshots/snake-io-boost.png" width="177" alt="触屏冲刺时的光亮尾迹和冲刺按钮"> | <img src="docs/screenshots/snake-io-result.png" width="177" alt="无尽结算中的最高长度和模拟广告复活"> | <img src="docs/screenshots/snake-io-shop.png" width="177" alt="使用金币选购头饰的补给站"> |
 
-蛇身用定长环形缓冲记录轨迹，空间哈希筛选碰撞；地图常驻至少 104,000 个能量点，只绘制视野内的分块，颜色相同的能量点批量绘入缓存。另有触屏完成的[五分钟赛结算](docs/screenshots/snake-io-timed-finish.png)。独立的性能检查在桌面 Chromium 的 390 × 844 移动触屏视口、DPR 2 下采样，只统计开局期间至少 20 条 AI 蛇同屏的帧，验收线为帧间隔中位数 ≤18 ms、p95 ≤20 ms。未测试手机真机或微信／小红书原生宿主。
+蛇身用定长环形缓冲记录轨迹，空间哈希筛选碰撞；地图常驻至少 104,000 个能量点，只绘制视野内的分块，颜色相同的能量点批量绘入缓存。另有触屏完成的[五分钟赛结算](docs/screenshots/snake-io-timed-finish.png)。桌面 Chromium 在 390 × 844、DPR 2 的模拟触屏视口下，开局至少 20 条 AI 蛇同屏的一次复测记录为中位数 16.9 ms、p95 17.1 ms（239 帧）；外部复查曾测得 p95 33.4 ms。帧时间随运行环境和负载变化，不是设备性能承诺。未测试手机真机或微信／小红书原生宿主。
 
 ### 深海钓鱼王
 
@@ -195,13 +201,13 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 
 在 7×9 棋盘拖动两件同类同级物品合成；园艺、烘焙、工具、花艺、茶具和宠物用品各有 8 级。生成器每次用 1 体力，短暂冷却后可再次取货。满盘时可以合成腾格、拖到背包收纳，或确认出售。奶奶、邮差和小猫各有订单；每两张订单攒够 2 颗星，修复一处景观并听一段故事，共 15 处。
 
-体力上限 36，每五分钟恢复 1 点，关闭游戏也会恢复到上限。每日包裹最多补 12 点体力，每修复三处掉落一个宝箱，最多补 16 点体力；奖励还带金币，金币可扩容背包。棋盘、背包、体力、任务和音效设置保存在本机，不用联网。
+体力上限 36。前十处修复期间，每 30 秒恢复 1 点；之后每五分钟恢复 1 点，关闭游戏也会恢复到上限。订单显示还需要生成多少原料，顶部显示补给倒计时。每日包裹最多补 12 点体力，每修复三处掉落一个宝箱，最多补 16 点体力；若会溢出，可以稍后再领。奖励金币可扩容背包。棋盘、背包、体力、任务和音效设置保存在本机，不用联网。
 
 | [拖动吸附](docs/screenshots/merge-manor-drag.png) | [合成弹跳](docs/screenshots/merge-manor-merge.png) | [首处修复动画](docs/screenshots/merge-manor-repair-frame.png) | [庄园庆典](docs/screenshots/merge-manor-final.png) |
 | --- | --- | --- | --- |
 | <img src="docs/screenshots/merge-manor-drag.png" width="177" alt="种子吸附到相同物品所在格"> | <img src="docs/screenshots/merge-manor-merge.png" width="177" alt="种子合成幼芽，奶奶的订单可交付"> | <img src="docs/screenshots/merge-manor-repair.png" width="177" alt="门廊修好，原本的废墟变为小屋"> | <img src="docs/screenshots/merge-manor-final.png" width="177" alt="十五处景观全部修好，庄园举办庆典"> |
 
-生产逻辑模拟完成 15/15 处：首处只用开局物品；前三处累计花 14 体力；最后三处分别需 192、192、256 体力。按模拟用法，最后三处等待约 14.67、15.00、20.33 小时，全程约 77.17 小时（含自然恢复、每日奖励和宝箱；不代表真实玩家耗时）。Playwright 使用桌面 Chromium 移动触屏视口，从空白存档验证首单及整理，并从后期存档验证满盘恢复、最后两单和庆典。设置 `MERGE_MANOR_SCREENSHOTS=docs/screenshots` 运行 `node --test tests/merge-manor.browser.test.mjs` 可重拍。未验证手机真机或微信／小红书原生宿主。
+生产逻辑测试从空白存档生成物品、合成、交单并完成 15/15 处修复，也覆盖自然填满棋盘后的恢复。Playwright 使用桌面 Chromium 移动触屏视口，从空白存档验证首单、整理和延后领奖，并从后期存档验证满盘恢复、最后两单和庆典。设置 `MERGE_MANOR_SCREENSHOTS=docs/screenshots` 运行 `node --test tests/merge-manor.browser.test.mjs` 可重拍。未验证手机真机或微信／小红书原生宿主。
 
 ### 节奏喵喵
 
@@ -221,7 +227,7 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 
 ### 停车场大逃脱
 
-沿车头或车尾方向滑动：短滑挪位，长滑驶出；撞到车或路障会弹回，不扣步。出库车停在线前，让行人和来车先过。六个街区共 42 关，由 BFS 校验可解并标记最少步数；依次加入三格卡车、单向道、地面按钮闸门、转盘和限时／限步。每局有一次吊车和两次撤回，使用后最高一星。每日挑战按本地日期轮换，主线和每日首次获得或提高星级都能赚金币，用于收集四套车队涂装。
+沿车头或车尾方向滑动：短滑挪位，出口畅通时长滑驶出。滑得比空位远时，车会停在最远的空位；前方一步都走不了才会弹回，不扣步。出库车停在线前，让行人和来车先过。六个街区共 42 关，由 BFS 校验可解并标记最少步数；依次加入三格卡车、单向道、地面按钮闸门、转盘和限时／限步。每局有一次吊车和两次撤回，使用后最高一星。每日挑战按本地日期轮换，主线和每日首次获得或提高星级都能赚金币，用于收集四套车队涂装。
 
 | 新手停车场 | 撞停回弹 | 道路礼让 | 第 42 关转盘 |
 | --- | --- | --- | --- |
@@ -241,7 +247,8 @@ Playwright 使用桌面 Chromium 的移动触屏视口和虚拟时钟验证三�
 
 ## 开发
 
-- [`games/`](games/README.md)：每款游戏独立放在 `games/<id>/`，运行时不需要依赖、服务器或打包。
+- [`games/`](games/README.md)：每款游戏入口独立放在 `games/<id>/`，使用仓库内共享资源，无需第三方运行时、服务器或打包。
+- [`shared/`](shared/)：各游戏在首绘前加载 Noto Sans SC 的本地 WOFF2 子集，可在无系统中文字体及离线网页环境下使用。[SIL Open Font License 1.1](shared/OFL.txt)。新增文案后，可用 `python scripts/subset-font.py path/to/NotoSansSC-wght.ttf` 更新子集（构建工具依赖 FontTools、Brotli）。
 - [开发方法论](docs/方法论.md) · [微信 / 小红书平台适配](docs/平台适配.md)。
 - `npm test`：验证大厅、三消与螺丝关卡求解、刚体碰撞与长时间堆叠、割草波次和进化、黑洞目标与大小判定、方块发牌和宝石关卡、奶茶经营、塔防布阵平衡、弹珠扫掠与 Boss、等距叠塔、狗狗解谜参考线回放，以及浏览器触控、存档、道具和同屏压力。
 

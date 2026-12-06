@@ -6,6 +6,7 @@ import { chromium } from "playwright";
 import "../games/cat-runner/core.js";
 
 const S=globalThis.CatRunner,url=new URL("../games/cat-runner/index.html",import.meta.url).href;
+const origin="http://cat-runner.test";
 const when=new Date(2026,3,11,12),seed=1729,shots=process.env.CAT_RUNNER_SCREENSHOTS;
 const vectors={left:[-65,0],right:[65,0],jump:[0,-76],roll:[0,76]};
 
@@ -20,6 +21,13 @@ async function visit(check,{clock=true,late=false,profile}={}) {
     if(profile) await page.addInitScript(({key,profile})=>{
       if(!localStorage.getItem(key)) localStorage.setItem(key,JSON.stringify(profile));
     },{key:S.KEY,profile});
+    await page.route(`${origin}/**`,async route=>{
+      const path=new URL(route.request().url()).pathname;
+      const body=await readFile(new URL(`..${path}`,import.meta.url));
+      const contentType=path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
+        path.endsWith(".svg")?"image/svg+xml":"application/javascript";
+      await route.fulfill({body,contentType});
+    });
     const raw=await readFile(new URL("core.js",url),"utf8");
     await page.route("**/core.js",route=>route.fulfill({contentType:"application/javascript",body:`${raw}
       { const create=CatRunner.create; CatRunner.create=(p,seed,day)=>{
@@ -30,7 +38,7 @@ async function visit(check,{clock=true,late=false,profile}={}) {
         }
         return run;
       }; }`}));
-    await page.goto(url);
+    await page.goto(`${origin}/games/cat-runner/index.html`);
     const cv=page.locator("canvas"),area=await cv.boundingBox(),cdp=await page.context().newCDPSession(page);
     const screen=()=>cv.getAttribute("data-screen");
     const pt=(x,y)=>({x:area.x+x*area.width/S.W,y:area.y+y*area.height/S.H});

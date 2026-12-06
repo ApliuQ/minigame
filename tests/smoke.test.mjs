@@ -18,7 +18,7 @@ after(async () => {
   await browser?.close();
 });
 
-async function visit(relativeUrl, check) {
+async function visit(relativeUrl, check, init) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 2,
@@ -38,6 +38,7 @@ async function visit(relativeUrl, check) {
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
   try {
+    if (init) await page.addInitScript(init);
     try {
       await page.goto(new URL(relativeUrl, root).href);
       await check(page);
@@ -124,7 +125,21 @@ for (const id of games) {
     assert.match(id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
     const files = await readdir(new URL(`games/${id}/`, root), { withFileTypes: true });
     assert.ok(files.some((file) => file.isFile() && file.name.endsWith(".js")), "Missing local JS");
-    await visit(`games/${id}/index.html`, startGame);
+    await visit(`games/${id}/index.html`, async (page) => {
+      assert.deepEqual(await page.evaluate(async () => {
+        await PocketArcade.ready;
+        return [...document.fonts].filter((font) => font.family.includes("Pocket CJK")).map((font) => font.status);
+      }), ["loaded"]);
+      await page.waitForFunction(() => window.pocketFirstCjkDraw);
+      await startGame(page);
+    }, () => {
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (value, ...args) {
+        if (/[\u3400-\u9fff]/.test(value) && this.font.includes("Pocket CJK")
+          && document.fonts.check('16px "Pocket CJK"', value)) window.pocketFirstCjkDraw = true;
+        draw.call(this, value, ...args);
+      };
+    });
   });
 }
 

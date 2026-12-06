@@ -1,9 +1,10 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.Rogue,{ W,H,FLOOR,TOP,CELL }=S;
   const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d",{ alpha:false }),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(canvas);
   const KEY="pocket-arcade:ball-rogue:v1",reduce=matchMedia("(prefers-reduced-motion: reduce)"),gold="#f9d795",ink="#f7ecff",dim="#b6aace";
-  const mono='ui-monospace, Consolas, monospace',sans='system-ui, "Microsoft YaHei", sans-serif';
+  const mono='ui-monospace, Consolas, monospace',sans='system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif';
   const bg=document.createElement("canvas"); bg.width=W; bg.height=H;
   const g=bg.getContext("2d"), grad=g.createLinearGradient(0,0,W,H);
   grad.addColorStop(0,"#251d44"); grad.addColorStop(.48,"#161633"); grad.addColorStop(1,"#211a38");
@@ -13,24 +14,23 @@
     g.fillStyle=i%8===0 ? "#a58ac18c" : "#8b82b239";
     g.fillRect(x,y,i%8===0 ? 2 : 1,i%8===0 ? 2 : 1);
   }
-  let profile=S.profileFrom();
-  try { profile=S.profileFrom(JSON.parse(localStorage.getItem(KEY))??{}); } catch {}
+  let profile=PocketArcade.readSave(KEY,S.profileFrom);
   let screen="home",modal=null,run,speed=1,press,heading,frame=null,last=0,carry=0,buttons=[],fx=[],audio,sounded=-Infinity,tab="skins";
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
-  const save=()=>{ try { localStorage.setItem(KEY,JSON.stringify(profile)); } catch {} };
+  const save=PocketArcade.saveStore(KEY,S.profileFrom,(latest)=>{ profile=latest; PocketArcade.mute(audio,profile.mute); paint(); });
   const lobby=()=>{ location.href="../../index.html"; };
-  const sync=()=>{ if (run && S.bank(run,profile)) save(); };
+  const sync=()=>{ if (run && (run.coins>run.paid || run.turn>profile.best)) save((latest)=>S.bank(run,latest)); };
   function show(value) { modal=value; heading=press=null; last=carry=0; paint(); }
   function home() { sync(); screen="home"; run=null; show(null); }
   function start() { run=S.create(profile); screen="field"; speed=1; fx=[]; sync(); show(null); say("向上拖动底部发射口，松手发射"); }
   function wake() {
-    if (profile.mute) return;
+    if (profile.mute || document.hidden) return;
     try {
       const Audio=window.AudioContext||window.webkitAudioContext;
       if (!Audio) return;
       audio??=new Audio();
-      if (audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function tone(f,now,kind) {
@@ -40,7 +40,7 @@
     o.frequency.setValueAtTime(f,at); o.type=kind==="break" ? "triangle" : "sine";
     v.gain.setValueAtTime(.001,at); v.gain.exponentialRampToValueAtTime(.09,at+.012);
     v.gain.exponentialRampToValueAtTime(.001,at+.105);
-    o.connect(v); v.connect(audio.destination); o.onended=()=>{ o.disconnect(); v.disconnect(); }; o.start(at); o.stop(at+.11);
+    o.connect(v); v.connect(PocketArcade.output(audio)); o.onended=()=>{ o.disconnect(); v.disconnect(); }; o.start(at); o.stop(at+.11);
   }
   function update(now) {
     if (run.phase==="fire") {
@@ -51,7 +51,7 @@
     if (run.events.length) {
       let note;
       for (const e of run.events) {
-        if (e.type!=="hit" || e.combo%5===0 || e.crit) fx.push({ ...e,at:now });
+        if (e.type!=="hit") fx.push({ ...e,at:now });
         if (e.type==="ring") say("拾取光环，弹珠加一");
         if (e.type==="boss") say("核心发动防御技能");
         if (e.type==="hit") note=e;
@@ -60,7 +60,7 @@
       if (note) tone(note.type==="hit" ? 235*2**(Math.min(24,note.combo)/14) : 860,now, note.crit ? "break" : note.type);
       run.events.length=0;
     }
-    fx=fx.filter((e)=>now-e.at<650).slice(-84);
+    fx=fx.filter((e)=>now-e.at<650).slice(-24);
     sync();
     if (run.phase==="lost" && !modal) { show("result"); say(`砖阵触底。本局第 ${run.turn} 回合`); }
     if (run.phase==="relic" && !modal) { show("relic"); say("选择一件遗物"); }
@@ -130,7 +130,7 @@
       text(pool ? S.RELICS[e.id][0] : e.name,x,y+31,{ size:17 });
       text(pool ? S.RELICS[e.id][1] : active ? "当前使用" : "弹珠涂装",x,y+58,{ size:12,color:dim });
       button(e.id,253,y+25,97,39,owned ? active ? pool ? "移出池" : "已装备" : pool ? "加入池" : "装备" : `◆ ${e.price}`,()=>{
-        if (S.buy(profile,e.id,pool)) { save(); say("已更新装备"); } else say("金币不足");
+        if (save((latest)=>S.buy(latest,e.id,pool))) say("已更新装备"); else say("金币不足");
       },!owned && profile.coins>=e.price);
       if (!owned && profile.coins<e.price) text("金币不足",302,y+76,{ align:"center",size:10,color:dim });
     });
@@ -148,6 +148,7 @@
     if (boss) line(x+5,y+h-5,x+5+(w-10)*b.hp/b.max,y+h-5,gold,2);
   }
   function drawFX(now) {
+    let coins=0, rings=0, pulse=false;
     for (const e of fx) {
       const t=(now-e.at)/650,k=Math.max(0,1-t);
       ctx.globalAlpha=k;
@@ -157,22 +158,22 @@
           const a=i*2.399+e.gain,x=e.x+Math.cos(a)*(7+34*t),y=e.y+Math.sin(a)*(4+34*t)+16*t*t;
           box(x,y,5-i%3,5-i%3,1,S.TYPES[e.kind][1]);
         }
-        if (e.gain>1) text(`+${e.gain} ◆`,e.x,e.y-21*t,{ size:11,color:gold,align:"center" });
+        coins+=e.gain;
       } else if (e.type==="ring") {
         circle(e.x,e.y,11+t*12,null,"#aef1df",2);
-        text("+1 弹珠",e.x,e.y-16-23*t,{ color:"#aef1df",size:13,align:"center" });
-      } else if (e.type==="boss") text("护盾脉冲",e.x,e.y-15-16*t,{ color:"#f8b9dd",size:14,align:"center" });
-      else if (e.type==="hit") text(e.crit ? `暴击 ${e.power}` : `${e.combo} 连击`,e.x,e.y-15-28*t,{ size:14,color:gold,align:"center" });
+        rings++;
+      } else if (e.type==="boss") pulse=true;
       ctx.globalAlpha=1;
     }
+    if (coins || rings || pulse) mid([coins && `+${coins} ◆`,rings && `+${rings} 弹珠`,pulse && "护盾脉冲"].filter(Boolean).join("   ·   "),139,{ color:gold,size:12 });
   }
   function fieldView(now) {
     text("星轨弹珠馆   /   ENDLESS",22,35,{ font:mono,color:dim,size:12 });
     text(`第 ${run.turn} 回合`,22,71,{ size:29,weight:900 });
     text(`● ${run.count}   ◆ ${run.coins}`,24,116,{ font:mono,size:16,color:gold });
-    button("speed",231,48,42,43,`${speed}×`,()=>{ speed=speed===1?2:speed===2?4:1; say(`${speed} 倍速`); });
-    button("pause",278,48,42,43,"Ⅱ",()=>show("pause"));
-    button("mute",325,48,44,43,profile.mute?"♪×":"♪",()=>{ profile.mute=!profile.mute; save(); wake(); });
+    button("speed",224,48,42,43,`${speed}×`,()=>{ speed=speed===1?2:speed===2?4:1; say(`${speed} 倍速`); });
+    button("pause",276,48,42,43,"Ⅱ",()=>show("pause"));
+    button("mute",325,48,44,43,profile.mute?"♪×":"♪",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); });
     text(run.combo>1 ? `连击 ×${run.combo}` : `最佳 ${profile.best}`,368,116,{ align:"right",color:dim });
     box(S.LEFT,TOP,S.RIGHT-S.LEFT,FLOOR-TOP+2,10,"#111326","#5c507f");
     for (let i=0;i<7;i++) for (let j=0;j<10;j++) {
@@ -181,6 +182,7 @@
     }
     const danger=run.bricks.some((b)=>b.hp>0&&S.rect(b).y+2*CELL>=FLOOR);
     if (danger) box(S.LEFT,FLOOR-CELL-41,S.RIGHT-S.LEFT,CELL,5,"#ac3f5a55","#ff9b99");
+    drawFX(now);
     for (const b of run.bricks) if (b.hp>0) brickView(b);
     for (const r of run.rings) {
       const p=S.center(r);
@@ -199,7 +201,6 @@
       ctx.setLineDash([]);
       for (const p of path.slice(1)) circle(p.x,p.y,4,"#ffebac");
     }
-    drawFX(now);
     ctx.setLineDash([5,6]); line(S.LEFT,FLOOR,S.RIGHT,FLOOR,danger?"#ff9b99":"#c582a7",danger?2:1); ctx.setLineDash([]);
     circle(run.x,FLOOR-1,17,"#383354","#a494bf");
     marble(run.x,FLOOR-1,S.radius(run),color);
@@ -261,7 +262,7 @@
     const r=canvas.getBoundingClientRect();
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const buttonAt=(p)=>buttons.findLast((b)=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h);
+  const buttonAt=(p)=> PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   const launcher=(p)=>!modal&&screen==="field"&&run.phase==="aim"&&p.y>=FLOOR-38&&p.y<=FLOOR+75;
   canvas.addEventListener("pointerdown",(e)=>{
     if (e.button!==0 || !e.isPrimary) return;
@@ -277,13 +278,16 @@
   canvas.addEventListener("pointerup",(e)=>{
     if (e.pointerId!==press?.pointer) return;
     const p=point(e),b=buttonAt(p),{ id,from }=press; press=null; heading=null;
-    if (id && b?.id===id) b.fn();
+    if (id && b?.id===id) PocketArcade.activate(canvas, b, e);
     else if (!id && !modal && S.shoot(run,S.direction(p.x-from.x,p.y-from.y))) { last=carry=0; say("发射"); }
     paint();
   });
   function cancel(e) { if (e.pointerId===press?.pointer) { heading=press=null; paint(); } }
   canvas.addEventListener("pointercancel",cancel); canvas.addEventListener("lostpointercapture",cancel);
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden && screen==="field" && !modal) show("pause"); });
+  PocketArcade.onBackground(()=>{
+    PocketArcade.mute(audio,true);
+    if (screen==="field" && !modal) show("pause");
+  });
   window.addEventListener("keydown",(e)=>{ if (e.key==="Escape" && screen==="field" && (!modal||modal==="pause")) show(modal?null:"pause"); });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

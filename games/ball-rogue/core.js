@@ -32,10 +32,11 @@
   }
   function profileFrom(value={}) {
     const number=(v)=>Number.isFinite(v) ? Math.max(0,Math.floor(v)) : 0;
-    const owned=SKINS.filter((s)=>!s.price || value.owned?.includes?.(s.id)).map((s)=>s.id);
-    const starters=STARTERS.filter((s)=>value.starters?.includes?.(s.id)).map((s)=>s.id);
+    const contains=(list,id)=>Array.isArray(list)&&list.includes(id);
+    const owned=SKINS.filter((s)=>!s.price || contains(value.owned,s.id)).map((s)=>s.id);
+    const starters=STARTERS.filter((s)=>contains(value.starters,s.id)).map((s)=>s.id);
     return { coins:number(value.coins),best:number(value.best),owned,skin:owned.includes(value.skin) ? value.skin : "moon",
-      starters,active:starters.filter((id)=>value.active?.includes?.(id)),mute:value.mute===true };
+      starters,active:starters.filter((id)=>contains(value.active,id)),mute:value.mute===true };
   }
   function buy(p,id,starter=false) {
     const def=(starter ? STARTERS : SKINS).find((a)=>a.id===id), owned=starter ? p.starters : p.owned;
@@ -79,8 +80,9 @@
     if (cols.length) run.rings.push({ col:cols[filled],row:0 });
   }
   function create(profile=profileFrom(),seed=Date.now()) {
-    const random=rng((seed>>>0)||1);
-    const run={ turn:1, phase:"aim",random,serial:0, bricks:[],rings:[],balls:[], count:7,x:195,
+    seed=(seed>>>0)||1;
+    const random=rng(seed);
+    const run={ turn:1, phase:"aim",seed,random,serial:0, bricks:[],rings:[],balls:[], count:7,x:195,
       relics:{},options:[],time:0,pending:0,launchAt:0,first:null,combo:0,topCombo:0,coins:0,paid:0,events:[],skin:profile.skin };
     if (profile.active.length) run.relics[profile.active[Math.floor(random()*profile.active.length)]]=1;
     generateRow(run); return run;

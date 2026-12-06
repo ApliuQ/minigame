@@ -1,28 +1,35 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S = globalThis.Veggie,A = globalThis.VegArt,{ W,H } = S;
   const { ink,cream,faded,green,navy,mono } = A;
   const canvas = document.querySelector("canvas"),ctx = canvas.getContext("2d",{ alpha:false });
+  PocketArcade.guardRestarts(canvas);
   const notice = document.querySelector("#announcement"), reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const KEY = "pocket-arcade:veggie-defense:v1", map = document.createElement("canvas");
   map.width = W; map.height = 654;
   const mapCtx = map.getContext("2d",{ alpha:false });
   const towerIds = Object.keys(S.TOWERS);
   const short = { pea:"豌豆",onion:"洋葱",chili:"辣椒",corn:"玉米",fungi:"蘑菇" };
-  let stored = { stars:{},mute:false };
-  try {
-    const prior = JSON.parse(localStorage.getItem(KEY));
-    if (prior) {
-      for (let i=1;i<=S.LEVELS;i++) if ([1,2,3].includes(prior.stars?.[i])) stored.stars[i] = prior.stars[i];
-      stored.mute = prior.mute === true;
+  function normalize(prior) {
+    const stars = {};
+    if (prior.stars && typeof prior.stars === "object" && !Array.isArray(prior.stars)) {
+      for (let i=1;i<=S.LEVELS;i++) {
+        if (Object.hasOwn(prior.stars,i) && [1,2,3].includes(prior.stars[i])) stars[i] = prior.stars[i];
+      }
     }
-  } catch {}
+    return { stars,mute:prior.mute === true };
+  }
+  let stored = PocketArcade.readSave(KEY,normalize);
   let screen = "home", modal, run, selected = -1, aiming = false, speed = 1;
   let frame = null, last = 0, carry = 0, press, buttons = [], effects = [], bumps = [], audio, message = "", expires = 0, messageTimer;
   const unlocked = () => Math.min(S.LEVELS,1+Math.max(0,...Object.keys(stored.stars).map(Number)));
   const lobby = () => { location.href = "../../index.html"; };
-  function save() { try { localStorage.setItem(KEY,JSON.stringify(stored)); } catch {} }
   const paint = () => { if (frame === null) frame = requestAnimationFrame(draw); };
+  const save = PocketArcade.saveStore(KEY,normalize,(latest) => {
+    stored = latest;
+    PocketArcade.mute(audio,stored.mute);
+    paint();
+  });
   function say(m) {
     message = m; notice.textContent = m; expires = performance.now()+2150;
     clearTimeout(messageTimer); messageTimer = setTimeout(paint,2180); paint();
@@ -41,7 +48,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const notes = { build:[440,640],wave:[325,455],frost:[740,932],meteor:[142,205],leak:[225],won:[523,659,880],lost:[330,240] }[type];
       notes.forEach((hz,i) => {
         const at = audio.currentTime+i*.065, end = at+.13, osc = audio.createOscillator(), amp = audio.createGain();
@@ -49,7 +56,7 @@
         osc.frequency.setValueAtTime(hz,at);
         osc.frequency.exponentialRampToValueAtTime(hz*(type === "meteor" ? .53 : .92),end);
         amp.gain.setValueAtTime(.001,at); amp.gain.exponentialRampToValueAtTime(.065,at+.015);
-        amp.gain.exponentialRampToValueAtTime(.001,end); osc.connect(amp); amp.connect(audio.destination);
+        amp.gain.exponentialRampToValueAtTime(.001,end); osc.connect(amp); amp.connect(PocketArcade.output(audio));
         osc.onended = () => { osc.disconnect(); amp.disconnect(); }; osc.start(at); osc.stop(end);
       });
     } catch {}
@@ -73,7 +80,7 @@
     if (run.state !== "play") {
       if (run.state === "won") {
         const n = run.level.n;
-        stored.stars[n] = Math.max(stored.stars[n] ?? 0,S.stars(run)); save();
+        save((latest) => { latest.stars[n] = Math.max(latest.stars[n] ?? 0,S.stars(run)); });
       }
       sound(run.state); say(run.state === "won" ? `守园成功 · ${S.stars(run)} 星` : "菜篮被害虫闯破了");
       show("result");
@@ -96,7 +103,8 @@
   function back(y,label,fn) { button(`back-${y}`,46,y,298,38,label,fn); }
   function mute(y) {
     button("mute",325,y,43,38,stored.mute ? "♫×" : "♫",() => {
-      stored.mute = !stored.mute; save(); say(stored.mute ? "音效已关闭" : "音效已开启");
+      save((latest) => { latest.mute = !latest.mute; });
+      PocketArcade.mute(audio, stored.mute); say(stored.mute ? "音效已关闭" : "音效已开启");
     },{ size:stored.mute ? 12 : 18 });
   }
   function drawHome(now) {
@@ -134,8 +142,8 @@
     text(lv.name,19,53,{ size:22,weight:930 });
     text(`♥ ${run.life}   ◉ ${run.cash}`,20,87,{ size:16,color:green });
     text(`波次 ${run.wave} / ${lv.waves.length}`,230,87,{ size:12,align:"right",color:faded });
-    button("speed",232,38,42,38,`${speed}×`,() => { speed = speed === 1 ? 2 : 1; say(`速度 ${speed} 倍`); },{ size:15 });
-    button("pause",278,38,42,38,"Ⅱ",() => show("pause"),{ size:17 });
+    button("speed",209,38,42,38,`${speed}×`,() => { speed = speed === 1 ? 2 : 1; say(`速度 ${speed} 倍`); },{ size:15 });
+    button("pause",267,38,42,38,"Ⅱ",() => show("pause"),{ size:17 });
     mute(38);
   }
   function effect(e,now) {
@@ -210,12 +218,14 @@
         text("范围参考：豌豆塔",363,675,{ align:"right",color:faded,size:10 });
         towerIds.forEach((id,i) => {
           const d = S.TOWERS[id],x = 19+i*71;
+          const [role,scope] = d.desc.split(" · ");
           button(id,x,685,66,44,"",() => {
             if (S.build(run,selected,id)) say(`${d.name} · ${d.desc}`);
             else say("金币不够");
           },{ fill:run.cash >= d.price ? "#fff3d5" : "#dbddcd",r:7 });
-          text(short[id],x+33,698,{ color:ink,size:11,align:"center" });
-          text(`◉ ${d.price}`,x+33,716,{ color:green,size:10,align:"center" });
+          text(`${short[id]} ◉ ${d.price}`,x+33,694,{ color:ink,size:11,align:"center" });
+          text(role,x+33,707,{ color:green,size:10,align:"center" });
+          text(scope,x+33,720,{ color:faded,size:10,align:"center" });
         });
       } else {
         const d = S.TOWERS[t.type];
@@ -253,7 +263,10 @@
       next === null ? "害虫进场中" : `提前出波 +${S.bonus(run)}`;
     button("wave",224,748,150,41,title,n && next === null ? null : () => S.call(run),{ fill:!n || next !== null ? "#494f74" : "#cdd2b5",
       color:!n || next !== null ? cream : faded,size:13 });
-    mid(now < expires ? message : next !== null ? `约 ${Math.ceil(next-run.time)} 秒后自动出波` : "点空白处收起建造面板",806,{ size:10,color:faded });
+    const hint = selected >= 0 && !aiming ? "点空白处收起建造面板" :
+      !n ? "点空地选择蔬菜塔，准备好后出波" :
+      next !== null ? `约 ${Math.ceil(next-run.time)} 秒后自动出波` : "点空地建塔，或点已有塔进行升级";
+    mid(now < expires ? message : hint,806,{ size:10,color:faded });
   }
   function panel(y,h,title,caption) {
     buttons = []; ctx.fillStyle = "#2b3a54b9"; ctx.fillRect(0,0,W,H);
@@ -328,7 +341,7 @@
     const r=canvas.getBoundingClientRect();
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const buttonAt = (p) => buttons.findLast((b) => p.x>=b.x && p.x<b.x+b.w && p.y>=b.y && p.y<b.y+b.h);
+  const buttonAt = (p) => PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   const onField = (p) => !modal && screen === "field" && p.y>=115 && p.y<654;
   function fieldTap(p) {
     if (aiming) { cast("meteor",p.x,p.y); return; }
@@ -354,15 +367,15 @@
   canvas.addEventListener("pointerup",(e) => {
     if (e.pointerId !== press?.pointer) return;
     const p=point(e),b=buttonAt(p),id=press.id; press=null;
-    if (b && b.id === id) b.fn();
+    if (b && b.id === id) PocketArcade.activate(canvas, b, e);
     else if (!id && onField(p)) fieldTap(p);
     paint();
   });
   function cancel(e) { if (e.pointerId === press?.pointer) { press=null; paint(); } }
   canvas.addEventListener("pointercancel",cancel); canvas.addEventListener("lostpointercapture",cancel);
-  document.addEventListener("visibilitychange",() => { if (document.hidden && screen === "field" && !modal) show("pause"); });
+  PocketArcade.onBackground(() => { if (screen === "field" && !modal) show("pause"); });
   window.addEventListener("keydown",(e) => {
     if (e.key === "Escape" && screen === "field" && (!modal || modal === "pause")) show(modal ? null : "pause");
   });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

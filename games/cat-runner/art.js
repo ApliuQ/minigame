@@ -20,7 +20,7 @@
     c.beginPath(); c.ellipse(x,y,rx,ry,0,0,2*Math.PI); c.fillStyle=fill; c.fill();
   }
   function label(c,word,x,y,size,color,weight=800) {
-    c.textAlign="center"; c.textBaseline="middle"; c.font=`${weight} ${size}px system-ui, "Microsoft YaHei", sans-serif`;
+    c.textAlign="center"; c.textBaseline="middle"; c.font=`${weight} ${size}px system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif`;
     c.fillStyle=color; c.fillText(word,x,y);
   }
   function bitmap(w,h,draw) {

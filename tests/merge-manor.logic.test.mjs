@@ -63,7 +63,7 @@ test("Merge Manor: actual generation, merges and orders reach all 15 repairs on 
         M.sync(s,now);
         if(s.energy<=M.CAP-16&&s.chests) M.chest(s,now);
         if(s.energy<=M.CAP-12) M.daily(s,now);
-        if(!s.energy) now=s.stamp+M.REFILL;
+        if(!s.energy) now=s.stamp+M.refill(s);
         now=Math.max(now,s.ready[cat]);
         assert.ok(M.generate(s,cat,now).value);
         spent++;
@@ -78,7 +78,26 @@ test("Merge Manor: actual generation, merges and orders reach all 15 repairs on 
   assert.equal(s.stars,0);
   assert.equal(M.repair(s),null);
   assert.ok(elapsed[0]<15_000);
+  assert.ok(elapsed[5]<18*60_000&&elapsed[7]<18*60_000,`repairs 6 and 8: ${elapsed[5]/60_000} / ${elapsed[7]/60_000} minutes`);
   assert.ok(elapsed.at(-1)>=M.DAY*.7&&elapsed.at(-1)<=M.DAY*2);
   t.diagnostic(`energy per repair: ${cost.join(" / ")}`);
   t.diagnostic(`wall hours per repair (virtual clock): ${elapsed.map((v)=>(v/3_600_000).toFixed(2)).join(" / ")}; total ${(now/3_600_000).toFixed(2)} h`);
+});
+
+test("Merge Manor: naturally filling the board does not spend energy on a blocked generation",()=>{
+  const s=M.create(0);
+  let now=0;
+  while(s.board.includes(0)) {
+    M.sync(s,now);
+    if(!s.energy) now=s.stamp+M.refill(s);
+    assert.ok(M.generate(s,0,now).value);
+    now+=M.COOLDOWN;
+  }
+  M.sync(s,now);
+  const energy=s.energy;
+  assert.match(M.generate(s,0,now).error,/棋盘满/);
+  assert.equal(s.energy,energy);
+  assert.ok(M.move(s,...M.hint(s)).merged);
+  if(!s.energy) now=s.stamp+M.refill(s);
+  assert.ok(M.generate(s,0,now).value);
 });

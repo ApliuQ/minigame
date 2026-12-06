@@ -143,12 +143,18 @@
       h.y -= ny * Math.min(0.52, penetration * 0.075);
     }
   }
+  const SHIELD_TIME = 8, HUNT_TIME = 20;
+  function threat(run) {
+    if (run.mode !== "arena" || run.player.state !== "up" || run.time < SHIELD_TIME) return null;
+    const p = run.player;
+    return run.players.slice(1).find((h) => h.state === "up" && h.r >= p.r * 1.22 && Math.hypot(h.x - p.x,h.y - p.y) < 140);
+  }
   function steer(run, h) {
     let prey, danger, preyDist = Infinity, dangerDist = Infinity, target, cost = Infinity;
     for (const other of run.players) {
       if (other === h || other.state !== "up") continue;
       const d = Math.hypot(h.x - other.x, h.y - other.y);
-      if (h.r >= other.r * 1.22 && d < preyDist && d < 176) { prey = other; preyDist = d; }
+      if ((other !== run.player || run.time >= HUNT_TIME) && h.r >= other.r * 1.22 && d < preyDist && d < 150) { prey = other; preyDist = d; }
       if (other.r >= h.r * 1.24 && d < dangerDist && d < 160) { danger = other; dangerDist = d; }
     }
     if (danger) {
@@ -191,13 +197,14 @@
       if (a.state !== "up" || b.state !== "up") continue;
       const [big, small] = a.r >= b.r ? [a, b] : [b, a];
       const dx = small.x - big.x, dy = small.y - big.y, d = Math.hypot(dx, dy);
-      if (big.r >= small.r * 1.22 && d < big.r - small.r * 0.48) {
+      const protectedPlayer = small === run.player && run.time < HUNT_TIME;
+      if (!protectedPlayer && big.r >= small.r * 1.22 && d < big.r - small.r * 0.48) {
         small.outAt = run.time;
         swallow(run, small, big);
         if (small === run.player) run.events.push({ type: "out", name: big.name });
       } else if (d < (big.r + small.r) * 0.56 && d > 0.01) {
         const sep = Math.min(2, (big.r + small.r) * 0.56 - d);
-        if (big.r < small.r * 1.22) {
+        if (protectedPlayer || big.r < small.r * 1.22) {
           small.x += dx / d * sep;
           small.y += dy / d * sep;
           big.x -= dx / d * sep;
@@ -260,7 +267,7 @@
     return coins;
   }
   const api = { W, H, WORLD_W, WORLD_H, CELL, DUEL_TIME, DT, TYPES, THEMES, SKINS, generate, create,
-    edible, step, ranking, settle, profileFrom, buy, makeObject };
+    edible, step, ranking, settle, profileFrom, buy, makeObject, SHIELD_TIME, HUNT_TIME, threat };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.HoleSim = api;
 })(globalThis);

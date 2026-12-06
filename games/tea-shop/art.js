@@ -2,7 +2,7 @@
   "use strict";
   const ink = "#493454", muted = "#725978", cream = "#fff3d9", berry = "#9e547a", green = "#578471", dark = "#392b54";
   const mono = 'Consolas, "Courier New", monospace';
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   function box(c,x,y,w,h,r,fill,edge,width = 1) {
     c.beginPath(); c.roundRect(x,y,w,h,r);
     if (fill) { c.fillStyle = fill; c.fill(); }

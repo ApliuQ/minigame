@@ -82,6 +82,30 @@ test("Ball Rogue: healing, shifting and Boss shield pulses resolve on turn end",
   assert.equal(new Set(r.bricks.map((b)=>b.row*7+b.col)).size,r.bricks.length);
 });
 
+test("Ball Rogue: Boss heals a nearby brick and caps its own regeneration at full health",()=>{
+  const r=S.create(undefined,21);
+  r.bricks=[]; r.rings=[];
+  const boss=S.addBrick(r,3,1,"boss",50),near=S.addBrick(r,3,2,"normal",20),far=S.addBrick(r,5,2,"normal",20);
+  boss.age=1; boss.hp=48; near.hp=10; far.hp=10;
+  S.shoot(r,S.direction(0,-100)); S.finish(r);
+  assert.equal(boss.hp,50);
+  assert.equal(near.hp,15);
+  assert.equal(far.hp,10);
+});
+
+test("Ball Rogue: corrupt ownership cannot unlock cosmetics or starter relics; the run seed replays the opening",()=>{
+  const p=S.profileFrom({owned:"peach aqua",skin:"aqua",starters:"magnet",active:["magnet"]});
+  assert.deepEqual(p.owned,["moon"]);
+  assert.equal(p.skin,"moon");
+  assert.deepEqual(p.starters,[]);
+  assert.deepEqual(p.active,[]);
+  assert.deepEqual(S.profileFrom({owned:["peach","aqua","constructor","aqua"]}).owned,["moon","peach","aqua"]);
+  const a=S.create(p),b=S.create(p,a.seed);
+  assert.ok(Number.isInteger(a.seed) && a.seed>0);
+  assert.deepEqual(a.bricks,b.bricks);
+  assert.deepEqual(a.rings,b.rings);
+});
+
 test("Ball Rogue: a trajectory search survives the first Boss and uses the regular progression", (t)=>{
   const a=S.create(undefined,991);
   let sawBoss=false;

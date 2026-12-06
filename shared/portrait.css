@@ -1,0 +1,2 @@
+html { overscroll-behavior: none; }
+body { overflow: hidden; touch-action: none; }

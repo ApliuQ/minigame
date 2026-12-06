@@ -32,6 +32,7 @@
   const item=(n)=>chains[chain(n)].names[level(n)-1];
   const slot=(i,n)=>Number.isInteger(i)&&i>=0&&i<n;
   const range=(n,max)=>Number.isSafeInteger(n)&&n>=0&&n<=max;
+  const refill=(s)=>s.done<10?30_000:REFILL;
   function create(now) {
     const board=Array(COLS*ROWS).fill(0);
     board[16]=board[17]=1; board[24]=board[25]=9;
@@ -58,9 +59,9 @@
   function sync(s,now) {
     if (s.stamp>now) s.stamp=now;
     if (s.energy>=CAP) { s.stamp=now; return; }
-    const units=Math.floor((now-s.stamp)/REFILL);
+    const interval=refill(s),units=Math.floor((now-s.stamp)/interval);
     s.energy=Math.min(CAP,s.energy+units);
-    s.stamp=s.energy===CAP?now:s.stamp+units*REFILL;
+    s.stamp=s.energy===CAP?now:s.stamp+units*interval;
   }
   function generate(s,c,now) {
     if (!slot(c,chains.length)) return {error:"没有这个生成器"};
@@ -104,6 +105,12 @@
     s.board[at]=s.bag.splice(i,1)[0]; return true;
   }
   const price=(n)=>2**(level(n)-1);
+  function needed(s,i) {
+    const goal=tasks[s.done]?.items[i];
+    if (!goal||s.delivered[i]) return 0;
+    const available=[...s.board,...s.bag].filter((n)=>n&&chain(n)===chain(goal)&&level(n)<=level(goal));
+    return Math.max(0,price(goal)-available.reduce((sum,n)=>sum+price(n),0));
+  }
   function sell(s,i) {
     if (!slot(i,s.board.length)||!s.board[i]) return false;
     s.coins+=price(s.board[i]); s.board[i]=0; return true;
@@ -139,6 +146,6 @@
     sync(s,now); s.chests--; s.energy=Math.min(CAP,s.energy+16); s.coins+=30;
     return true;
   }
-  g.MergeManor={COLS,ROWS,CAP,REFILL,COOLDOWN,DAY,chains,tasks,chain,level,item,create,load,sync,
+  g.MergeManor={COLS,ROWS,CAP,REFILL,COOLDOWN,DAY,chains,tasks,chain,level,item,create,load,sync,refill,needed,
     generate,canMerge,move,hint,stash,take,price,sell,bagPrice,expand,deliver,repair,daily,chest};
 })(globalThis);

@@ -1,8 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import "../games/beat-cat/core.js";
+import "../games/beat-cat/audio.js";
 
 const B=globalThis.BeatCat;
+
+test("Beat Cat: scheduled synthesizer sources cover every note head on all 24 charts",()=>{
+  const param=()=>({setValueAtTime(){},exponentialRampToValueAtTime(){}});
+  for(const song of B.songs) {
+    const onsets=[];
+    const node=()=>({connect:(dest)=>dest,disconnect(){},gain:param(),frequency:param(),
+      start:(t)=>onsets.push(t),stop(){}});
+    const context={currentTime:0,destination:node(),sampleRate:8000,createGain:node,
+      createOscillator:node,createBufferSource:node,createBiquadFilter:node,
+      createBuffer:(_,size)=>({getChannelData:()=>new Float32Array(size)})};
+    const synth=globalThis.BeatCatAudio.synth(context);
+    const heads=[0,1,2].flatMap((difficulty)=>B.chart(song,difficulty).map((note)=>({...note,difficulty})));
+    for(const time of [...new Set(heads.map((note)=>note.time))]) {
+      const start=synth.play(song,time);
+      synth.stop();
+      assert.ok(onsets.some((onset)=>Math.abs(onset-start-time)<=.03),
+        `${song.name} charts ${heads.filter((n)=>n.time===time).map((n)=>n.difficulty)} · step ${heads.find((n)=>n.time===time).step} at ${time.toFixed(3)}s`);
+      onsets.length=0;
+    }
+  }
+});
 
 test("Beat Cat: all 24 charts share their melody clock and obey hand occupancy",(t)=>{
   assert.equal(B.songs.length,8);

@@ -179,11 +179,12 @@
     if (fail) { run.phase="lost"; run.cause=fail; }
     else if (run.t>=TIME-1e-7) { run.t=TIME; run.phase="won"; }
   }
+  const inkPercent=(run)=>Math.round(run.ink/run.level.ink*100);
   function stars(run) {
-    const ratio=run.ink/run.level.ink;
-    return run.phase!=="won"?0:ratio<=.83?3:ratio<=.94?2:1;
+    const percent=inkPercent(run);
+    return run.phase!=="won"?0:percent<=83?3:percent<=94?2:1;
   }
-  const api={ W,H,DT,TIME,INK,DOG,BEE,LEFT,RIGHT,TOP,END,LEVELS:L.count,create,begin,extend,cancel,release,step,stars };
+  const api={ W,H,DT,TIME,INK,DOG,BEE,LEFT,RIGHT,TOP,END,LEVELS:L.count,create,begin,extend,cancel,release,step,stars,inkPercent };
   if (typeof module==="object" && module.exports) module.exports=api;
   else root.SaveDoge=api;
 })(globalThis);

@@ -3,7 +3,7 @@
 
   const ink = "#284139", muted = "#526c58", paper = "#fff2ce", cream = "#fff8e0";
   const teal = "#28776a", gold = "#f2bc5d", red = "#c95057", dark = "#1f5f56";
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const mono = 'Consolas, "Courier New", monospace';
   const cache = new Map();
 

@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import levels from "../games/save-doge/levels.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url=new URL("../games/save-doge/index.html",import.meta.url).href;
 const shots=process.env.SAVE_DOGE_SCREENSHOTS;
@@ -94,5 +96,64 @@ test("Save Doge: touch saves three-star runs through level 30, fails weak stroke
     assert.equal((await state()).stars[30],3);
     await shot("late-win");
     assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});
+
+test("Save Doge: a second finger cancels ink and a stale tab cannot erase stars", { timeout:45_000 },async()=>{
+  const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
+  try {
+    const context=await browser.newContext({ viewport:{ width:375,height:667 },isMobile:true,hasTouch:true });
+    const origin="http://save-doge.test",entry=origin+"/games/save-doge/index.html",key="pocket-arcade:save-doge:v1";
+    await context.route(origin+"/**",async(route)=>{
+      const path=new URL(route.request().url()).pathname;
+      const body=await readFile(new URL(`..${path}`,import.meta.url));
+      await route.fulfill({body,contentType:path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
+        path.endsWith(".svg")?"image/svg+xml":"application/javascript"});
+    });
+    const a=await context.newPage(),b=await context.newPage();
+    for(const p of [a,b]) {
+      await p.clock.install(); await p.goto(entry);
+      await p.locator('canvas[data-screen="home"]').waitFor();
+    }
+    await b.evaluate(()=>addEventListener("storage",(e)=>e.stopImmediatePropagation(),true));
+    const box=await a.locator("canvas").boundingBox(),cdp=await context.newCDPSession(a);
+    const pos=(x,y,id=1)=>({x:box.x+x*box.width/390,y:box.y+y*box.height/820,id});
+    const tap=async(p,x,y)=>{const q=pos(x,y); await p.touchscreen.tap(q.x,q.y); await p.clock.runFor(50);};
+    const touch=(type,...touchPoints)=>cdp.send("Input.dispatchTouchEvent",{type,touchPoints});
+    const phase=()=>a.locator("canvas").getAttribute("data-phase");
+    await a.bringToFront();
+    await tap(a,195,525);
+    const first=levels.level(1),[x,y]=first.dog;
+    await touch("touchStart",pos(x-45,y));
+    await touch("touchMove",pos(x+45,y));
+    await touch("touchStart",pos(x+45,y),pos(53,286,2));
+    await touch("touchEnd",pos(53,286,2));
+    assert.match(await a.locator("#announcement").textContent(),/一根手指/);
+    assert.equal(await phase(),"draw");
+    await touch("touchEnd");
+    const labels=await watchCanvasText(a);
+    await tap(a,101,754);
+    await a.clock.runFor(900);
+    assert.ok(Object.hasOwn(await labels.read(),"从圆点沿虚线画一笔"));
+    await tap(a,291,73-21*820/box.height);
+    assert.equal(await a.locator("canvas").getAttribute("data-screen"),"pause");
+    await tap(a,195,317-21*820/box.height);
+    assert.equal(await a.locator("canvas").getAttribute("data-screen"),"field");
+    await touch("touchStart",pos(...first.ref[0]));
+    for(let i=1;i<first.ref.length;i++) {
+      const [x,y]=first.ref[i-1],[u,v]=first.ref[i];
+      for(let j=1;j<=6;j++) await touch("touchMove",pos(x+(u-x)*j/6,y+(v-y)*j/6));
+    }
+    await touch("touchEnd"); await a.clock.runFor(10_300);
+    assert.equal(await phase(),"won");
+    await b.bringToFront();
+    await tap(b,195,525); await tap(b,345,73-21*820/box.height);
+    await a.bringToFront(); await a.reload();
+    await a.locator('canvas[data-screen="home"]').waitFor();
+    assert.deepEqual(await a.evaluate((key)=>JSON.parse(localStorage.getItem(key)),key),{stars:{1:3},mute:true});
+    await a.evaluate((key)=>localStorage.setItem(key,JSON.stringify({stars:{29:3}})),key);
+    await a.reload(); await a.locator('canvas[data-screen="home"]').waitFor();
+    await tap(a,195,585); await tap(a,335,567);
+    assert.equal(await a.locator("canvas").getAttribute("data-screen"),"levels");
   } finally { await browser.close(); }
 });

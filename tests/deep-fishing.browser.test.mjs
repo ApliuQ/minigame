@@ -1,19 +1,43 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 
 const url=new URL("../games/deep-fishing/index.html",import.meta.url).href;
+const origin="http://deep-fishing.test",voyage=origin+"/games/deep-fishing/index.html";
+
+test("Deep Fishing: short-screen touch edges reach start, mute, pause and resume",async()=>{
+  const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
+  try {
+    const page=await browser.newPage({viewport:{width:375,height:667},isMobile:true,hasTouch:true});
+    await page.goto(url);
+    await page.locator('canvas[data-screen="home"]').waitFor();
+    const box=await page.locator("canvas").boundingBox();
+    const tap=([x,y,dy=0,dx=0])=>page.touchscreen.tap(box.x+x*box.width/390+dx,box.y+y*box.height/820+dy);
+    await tap([195,498.5,-21]); await page.locator('canvas[data-screen="field"]').waitFor();
+    await tap([339,59.5,-21,-21]);
+    await page.waitForFunction(()=>JSON.parse(localStorage.getItem("pocket-arcade:deep-fishing:v1"))?.mute===true);
+    await tap([280,59.5,-21,21]); await page.locator('canvas[data-screen="pause"]').waitFor();
+    await tap([195,313.5,-21]); await page.locator('canvas[data-screen="field"]').waitFor();
+  } finally { await browser.close(); }
+});
 
 test("Deep Fishing: touch plays both coasts and the volcanic trench through settlement",{ timeout:120000 },async()=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
     const page=await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
+    await page.route(origin+"/**",async(route)=>{
+      const path=new URL(route.request().url()).pathname;
+      await route.fulfill({body:await readFile(new URL(".."+path,import.meta.url)),
+        contentType:path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
+          path.endsWith(".svg")?"image/svg+xml":"application/javascript"});
+    });
     const errors=[],cv=page.locator("canvas"),ctime=new Date(2026,11,5,12).getTime();
     page.on("pageerror",(e)=>errors.push(e.message));
     page.on("console",(m)=>{ if (m.type()==="error") errors.push(m.text()); });
     await page.clock.install({ time:ctime }); await page.clock.pauseAt(ctime+1000);
-    await page.goto(url); await page.clock.runFor(75);
+    await page.goto(voyage); await page.clock.runFor(75);
     await page.evaluate(()=>{
       const core=globalThis.DeepFishing,make=core.create;
       core.create=(p,area)=>globalThis.fishingReplay=make(p,area,2);
@@ -29,7 +53,11 @@ test("Deep Fishing: touch plays both coasts and the volcanic trench through sett
       if (dir) await page.screenshot({ clip:rect,path:join(dir,`deep-fishing-${name}.png`) });
     };
     await tap(196,498); assert.equal(await phase(),"down");
-    await drag("touchStart",195,552); await drag("touchMove",265,552);
+    await drag("touchStart",195,552);
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{...pos(195,552),id:0},{...pos(325,552),id:1}]});
+    assert.ok(Math.abs(await page.evaluate(()=>fishingReplay.target)-195)<2);
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{...pos(265,552),id:0},{...pos(320,552),id:1}]});
+    assert.ok(Math.abs(await page.evaluate(()=>fishingReplay.target)-265)<2);
     await page.clock.runFor(900);
     assert.equal(await phase(),"down");
     assert.ok(Number(await cv.getAttribute("data-depth"))>85);
@@ -79,15 +107,22 @@ test("Deep Fishing: touch plays both coasts and the volcanic trench through sett
     assert.deepEqual((await save()).seen,before.seen); assert.equal((await save()).upgrades.line,1);
     await tap(120,623); assert.equal(await screen(),"book");
     await tap(196,727); await tap(196,684);
-    await page.waitForURL(new URL("../../index.html",url).href);
+    await page.waitForURL(new URL("../../index.html",voyage).href);
     await page.addInitScript(()=>{
-      if (location.search==="?trench") localStorage.setItem("pocket-arcade:deep-fishing:v1",JSON.stringify({
-        coins:6000,region:3,upgrades:{ line:7,hook:3,shot:3 },mute:true,
-      }));
+      if (location.search==="?trench"&&!sessionStorage.getItem("trenchFixture")) {
+        sessionStorage.setItem("trenchFixture","1");
+        localStorage.setItem("pocket-arcade:deep-fishing:v1",JSON.stringify({
+          coins:6000,region:3,upgrades:{ line:7,hook:3,shot:3 },mute:true,
+        }));
+      }
     });
-    await page.goto(`${url}?trench`); await page.clock.runFor(80);
+    await page.goto(`${voyage}?trench`); await page.clock.runFor(80);
     await tap(120,565); assert.equal(await screen(),"map");
     await tap(306,598); assert.equal((await save()).region,4);
+    await tap(306,198); assert.equal((await save()).selected,0);
+    await page.reload(); await page.clock.runFor(80);
+    assert.equal((await save()).selected,0);
+    await tap(120,565); await tap(306,598); assert.equal((await save()).selected,4);
     await tap(195,725);
     await page.evaluate(()=>{
       const core=globalThis.DeepFishing,make=core.create;

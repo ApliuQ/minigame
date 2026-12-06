@@ -4,7 +4,7 @@
   const ink = "#273c65", faded = "#55719c", white = "#fff9ea", dark = "#172344", indigo = "#3d62a0";
   const colors = [["#ffd284","#d78e63","#a86159"],["#9ce0d3","#599db8","#526ca2"],
     ["#ffada6","#ce6e80","#8e5b83"],["#cfbffc","#9684ca","#70619b"]];
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const mono = 'Consolas, "Courier New", monospace';
   const cache = new Map();
   function text(ctx, value, x, y, { size = 14, color = ink, weight = 700, align = "left", face = font } = {}) {

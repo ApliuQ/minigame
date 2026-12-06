@@ -2,6 +2,31 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import C from "../games/tiny-survivor/core.js";
 
+test("Tiny Survivor: invalid unlock records do not grant a hero", () => {
+  const profile = C.profileFrom({ unlocked: "bunny", hero: "bunny", coins: 50, best: "99" });
+  assert.deepEqual(profile.unlocked, ["chick"]);
+  assert.equal(profile.hero, "chick");
+  assert.equal(profile.best, 0);
+  assert.equal(C.purchase(profile, "bunny"), false);
+});
+
+test("Tiny Survivor: maxed-out XP gives supplies without stopping the boss simulation", () => {
+  const run = C.createRun(C.profileFrom(), 42);
+  for (const id of Object.keys(run.ranks)) run.ranks[id] = C.SKILLS[id].max;
+  run.time = C.BOSS_TIME;
+  run.player.hp -= 20;
+  run.xp = run.needed;
+  C.step(run);
+  assert.equal(run.status, "live");
+  assert.deepEqual(run.options, []);
+  assert.equal(run.lootCoins, 12);
+  assert.ok(run.boss?.alive);
+  assert.ok(run.events.some((e) => e.type === "supply" && e.heal === 12));
+  const time = run.time;
+  C.step(run);
+  assert.ok(run.time > time);
+});
+
 test("Tiny Survivor: shop spends coins once, persists all three unlocks and applies upgrades", () => {
   let profile = C.profileFrom({ coins: 500 });
   for (const id of Object.keys(C.CAMP)) assert.equal(C.purchase(profile, id), true);
