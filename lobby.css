@@ -13,16 +13,16 @@ body {
 }
 
 .lobby {
-  width: min(44rem, calc(100% - 2.5rem));
+  width: min(76rem, calc(100% - clamp(1.5rem, 5vw, 4rem)));
   margin-inline: auto;
-  padding-block: clamp(3rem, 11vh, 7rem) 3rem;
+  padding-block: clamp(1.5rem, 6vh, 4rem) 3rem;
 }
 
 .hero {
   position: relative;
   padding-bottom: 2rem;
   border-bottom: 1px solid #42604f;
-  margin-bottom: 2.25rem;
+  margin-bottom: 1.5rem;
 }
 
 .mark {
@@ -62,40 +62,96 @@ h2 {
 
 .games {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.games a,
+@media (min-width: 22.5rem) {
+  .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 47rem) {
+  .games { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 64rem) {
+  .games { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+.game-card,
 .empty-state {
-  display: block;
-  padding: 1rem;
   border: 1px solid #42604f;
   border-radius: 0.75rem;
 }
 
-.games a {
+.game-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   color: inherit;
   background: #1b2b24;
   text-decoration: none;
 }
 
-.games a:hover,
-.games a:focus-visible {
+.game-card:hover,
+.game-card:focus-visible {
   border-color: var(--accent);
+}
+
+.game-card:focus-visible {
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-.games a span {
+.game-card img {
   display: block;
-  margin-top: 0.25rem;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  border-radius: 0.7rem 0.7rem 0 0;
+  background: #263e31;
+}
+
+.game-card-info {
+  padding: clamp(0.625rem, 2vw, 1rem);
+}
+
+.game-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.game-tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: 1rem;
+  background: #2f492c;
+  color: var(--accent);
+}
+
+.game-card h3 {
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  margin: 0.5rem 0 0.25rem;
+}
+
+.game-card p {
+  margin: 0;
   color: var(--muted);
   font-size: 0.875rem;
+  line-height: 1.5;
 }
 
 .empty-state {
+  padding: 1rem;
   color: var(--muted);
   margin: 0;
   border-style: dashed;
