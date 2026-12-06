@@ -3,7 +3,7 @@
   const { COLORS } = root.ScrewSim;
   const ink = "#482e22", muted = "#775847", paper = "#fff4de", brass = "#f0b962";
   const primary = "#a34735", cream = "#ffe7bd", teal = "#326b62";
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const mono = 'Consolas, "Courier New", monospace';
   const cache = new Map();
 

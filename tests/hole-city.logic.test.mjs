@@ -74,6 +74,11 @@ test("Hole City: named AI hunts smaller holes, battle ends at 120 seconds, and r
   run.objects = [];
   ai.x = p.x + 100; ai.y = p.y; ai.r = 32;
   for (const other of run.players.slice(2)) other.state = "gone";
+  for (let i = 0; i < 20 / S.DT - 1; i++) S.step(run);
+  assert.equal(p.state,"up");
+  ai.x = p.x + 100; ai.y = p.y; ai.vx = 0; ai.ready = 0;
+  run.time = S.HUNT_TIME;
+  assert.equal(S.threat(run),ai);
   S.step(run);
   assert.ok(ai.vx < 0);
   for (let i = 0; i < 90; i++) S.step(run);
@@ -88,6 +93,34 @@ test("Hole City: named AI hunts smaller holes, battle ends at 120 seconds, and r
   const profile = S.profileFrom();
   assert.ok(S.settle(run,profile) > 0);
   assert.equal(S.settle(run,profile),0);
+});
+
+test("Hole City: six or more active arena routes place in the top three across eight seeds", (t) => {
+  const ranks = [];
+  for (let seed = 1; seed <= 8; seed++) {
+    const idle = S.create("arena",0,"blue",seed);
+    while (idle.time < 20 - S.DT) S.step(idle);
+    assert.equal(idle.player.state,"up");
+    const run = S.create("arena",0,"blue",seed);
+    let dx = 0, dy = 0;
+    for (let frame = 0; run.status === "live"; frame++) {
+      if (frame % 24 === 0) {
+        const p = run.player, threat = S.threat(run);
+        let nearest, distance = Infinity;
+        for (const o of run.objects) {
+          if (o.state !== "up" || !S.edible(p,o)) continue;
+          const d = Math.hypot(o.x-p.x,o.y-p.y);
+          if (d < distance) { nearest = o; distance = d; }
+        }
+        dx = threat ? p.x-threat.x : nearest ? nearest.x-p.x : 0;
+        dy = threat ? p.y-threat.y : nearest ? nearest.y-p.y : 0;
+      }
+      S.step(run,dx,dy);
+    }
+    ranks.push(S.ranking(run).indexOf(run.player)+1);
+  }
+  t.diagnostic(`8 idle seeds survived through the protected opening; active ranks: ${ranks.join(", ")}`);
+  assert.ok(ranks.filter((n) => n <= 3).length >= 6);
 });
 
 test("Hole City: cosmetic purchases are one-time, reloadable and do not affect speed or starting size", () => {

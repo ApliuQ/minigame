@@ -8,8 +8,8 @@
   const cream = "#fffaf0";
   const accent = "#f0b26b";
   const teal = "#326b61";
-  const chinese = '"Microsoft YaHei", "PingFang SC", sans-serif';
-  const serif = '"STSong", "Songti SC", "SimSun", Georgia, serif';
+  const chinese = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", sans-serif';
+  const serif = '"STSong", "Songti SC", "SimSun", "Pocket CJK", Georgia, serif';
   const names = ["奶油喵", "橘子喵", "墨墨喵", "小鱼干", "团饭", "毛线球",
     "梅花爪", "鲜牛奶", "小铃铛", "抹茶杯", "花点喵", "玩具鼠"];
   const colors = ["#f1c18e", "#e48f60", "#696282", "#7db0ad", "#9aae7c", "#c77d88",
@@ -173,7 +173,23 @@
     ctx.restore();
   }
 
+  const cards = new Map();
   function card(ctx, kind, x, y, w, h, { blocked = false, layer = 0, highlight = false } = {}) {
+    const key = `${kind}:${w}:${h}:${blocked}:${layer % 2}:${highlight}`;
+    let sprite = cards.get(key);
+    if (!sprite) {
+      sprite = document.createElement("canvas");
+      sprite.width = (w + 6) * 3;
+      sprite.height = (h + 12) * 3;
+      const tile = sprite.getContext("2d");
+      tile.scale(3, 3);
+      drawCard(tile, kind, w / 2 + 3, h / 2 + 3, w, h, blocked, layer, highlight);
+      cards.set(key, sprite);
+    }
+    ctx.drawImage(sprite, x - w / 2 - 3, y - h / 2 - 3, w + 6, h + 12);
+  }
+
+  function drawCard(ctx, kind, x, y, w, h, blocked, layer, highlight) {
     const left = x - w / 2;
     const top = y - h / 2;
     if (!blocked) box(ctx, left - 1, top + 5, w + 2, h + 2, 9, "#4e332940");

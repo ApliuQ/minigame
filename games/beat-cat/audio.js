@@ -36,13 +36,14 @@
       src.onended=()=>{ src.disconnect(); eq.disconnect(); gain.disconnect(); };
       src.start(t); src.stop(t+length);
     }
-    function arrange(song,row,t) {
+    function arrange(song,row,t,charted) {
       const k=Math.floor(row.i%16/2),beat=B.beat(song),r=song.rhythm;
       const intro=row.section==="intro",chorus=row.section==="chorus",solo=row.section==="break",outro=row.section==="outro";
       const fade=outro?Math.max(.22,(B.STEPS-row.i)/48):1;
       const lead=hz(row.lead),soft=r==="house"||r==="chip"||r==="wave";
       if(row.i%2) {
         if(chorus||k%2===1&&!intro&&!outro) tone(bus,t,lead,beat*.22,.045*fade,song.wave);
+        else if(charted) drum(bus,t,.065,.08*fade,2500);
         if(chorus&&k>=4) drum(bus,t,.039,.035,7700);
         return;
       }
@@ -70,13 +71,14 @@
       stop(); bus=channel();
       startAt=context.currentTime+.075-position;
       const rows=B.sequence(song);
+      const charted=new Set([0,1,2].flatMap((difficulty)=>B.chart(song,difficulty).map((note)=>note.step)));
       index=rows.findIndex((event)=>event.time>=position);
       if(index<0) index=rows.length;
       const schedule=()=>{
         const now=context.currentTime;
         while(index<rows.length&&startAt+rows[index].time<now+.22) {
           const row=rows[index++],t=startAt+row.time;
-          if(t>=now-.02) arrange(song,row,Math.max(t,now+.003));
+          if(t>=now-.02) arrange(song,row,Math.max(t,now+.003),charted.has(row.i));
         }
       };
       schedule(); job=setInterval(schedule,25);
@@ -87,7 +89,7 @@
       for(const t of times) tone(bus,t,880,.115,.25,"sine",620,.004);
     }
     function mute(value) {
-      output.gain.setTargetAtTime(value?0:.68,context.currentTime,.02);
+      output.gain.setValueAtTime(value?0:.68,context.currentTime);
     }
     return {play,stop,metronome,mute};
   }

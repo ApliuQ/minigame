@@ -1,7 +1,7 @@
 (function (root) {
   "use strict";
   const S = root.Veggie, ink = "#2b3b4d", cream = "#fff2d5", faded = "#5d6b71", green = "#3b786c", navy = "#263e52";
-  const mono = 'Consolas, "Courier New", monospace', font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const mono = 'Consolas, "Courier New", monospace', font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   function text(c,val,x,y,{ color = ink, size = 14, weight = 700, align = "left", face = font } = {}) {
     c.font = `${weight} ${size}px ${face}`; c.fillStyle = color; c.textAlign = align; c.textBaseline = "middle"; c.fillText(val,x,y);
   }

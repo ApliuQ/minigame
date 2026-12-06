@@ -58,14 +58,20 @@
     if(!toMask||((toMask|sweep)&blocked)) return null;
     return {i,d:4,distance:0,to,gate:state.gate||(l.plate>=0&&!!((toMask&~fromMask)&cellBit(l.plate)))};
   }
-  function move(l,state,i,d,distance) {
+  function move(l,state,i,d,distance,long=false) {
     const code=state.cars[i];
     if(code===undefined||code===OUT||d<0||d>4) return {why:"axis",bump:0};
     const blocked=occupied(l,state)&~mask(l.cars[i],code);
-    if(d===4) return rotation(l,state,i,blocked)||{why:"turn",bump:0};
+    if(d===4) return rotation(l,state,i,blocked)||{why:turnHint(l,code,l.cars[i])||"turn",bump:0};
     const options=slides(l,state,i,d,blocked);
-    return options.find((option)=>option.to===OUT||option.distance===distance)||
+    const furthest=options.at(-1);
+    if(long&&furthest?.to===OUT) return furthest;
+    return options[Math.min(distance,options.length)-1]||
       {why:options.why||"axis",bump:options.bump||0};
+  }
+  function turnHint(l,code,length) {
+    if(l.turn<0||!(mask(length,code)&cellBit(l.turn))) return "";
+    return length!==2?"short":code%25!==l.turn?"anchor":"";
   }
   function next(state,action) {
     const cars=state.cars.slice();
@@ -157,5 +163,5 @@
     }
     data.skin=i; return true;
   }
-  globalThis.CarEscape={SIZE,OUT,KEY,skins,level,mask,move,next,solve,initial,road,start,commit,undo,won,rating,dateKey,dailyIndex,load,award,equip};
+  globalThis.CarEscape={SIZE,OUT,KEY,skins,level,mask,move,turnHint,next,solve,initial,road,start,commit,undo,won,rating,dateKey,dailyIndex,load,award,equip};
 })();

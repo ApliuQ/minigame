@@ -1,22 +1,25 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.SaveDoge,A=globalThis.DogeArt,{ W,H }=S;
   const { box,oval,stroke,dog,bee,hive }=A;
   const canvas=document.querySelector("canvas"),c=canvas.getContext("2d",{ alpha:false }),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(canvas);
   const scenery=document.createElement("canvas"); scenery.width=W; scenery.height=H;
   const key="pocket-arcade:save-doge:v1",reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  const ink="#354e44",dim="#59705d",gold="#a56a40",paper="#fff3db",sans='system-ui, "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
-  let data={ stars:{},mute:false };
-  try {
-    const p=JSON.parse(localStorage.getItem(key));
-    for (let i=1;i<=S.LEVELS;i++) if ([1,2,3].includes(p?.stars?.[i])) data.stars[i]=p.stars[i];
-    data.mute=p?.mute===true;
-  } catch {}
+  const ink="#354e44",dim="#59705d",gold="#a56a40",paper="#fff3db",sans='system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
+  function normalize(saved) {
+    const stars={};
+    if (saved.stars && typeof saved.stars==="object" && !Array.isArray(saved.stars)) {
+      for (let i=1;i<=S.LEVELS;i++) if (Object.hasOwn(saved.stars,i)&&[1,2,3].includes(saved.stars[i])) stars[i]=saved.stars[i];
+    }
+    return { stars,mute:saved.mute===true };
+  }
+  let data=PocketArcade.readSave(key,normalize);
   let screen="home",modal=null,run,press,frame=null,last=null,carry=0,buttons=[],hint=false,audio,buzz,bursts=[],draftNote="";
-  const unlock=()=>Math.min(S.LEVELS,1+Math.max(0,...Object.keys(data.stars).map(Number)));
+  const unlock=()=>{ let n=1; while (n<S.LEVELS&&data.stars[n]) n++; return n; };
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
-  function save() { try { localStorage.setItem(key,JSON.stringify(data)); } catch {} }
+  const save=PocketArcade.saveStore(key,normalize,(latest)=>{ data=latest; if(data.mute) hum(false); PocketArcade.mute(audio,data.mute); paint(); });
   const lobby=()=>{ location.href="../../index.html"; };
   function wake() {
     if (data.mute) return;
@@ -24,7 +27,7 @@
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if (!Audio) return;
       audio??=new Audio();
-      if (audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function hum(active) {
@@ -36,7 +39,7 @@
     const osc=audio.createOscillator(),amp=audio.createGain(),lfo=audio.createOscillator(),depth=audio.createGain();
     osc.type="triangle"; osc.frequency.value=117; amp.gain.value=.027;
     lfo.frequency.value=11; depth.gain.value=14; lfo.connect(depth); depth.connect(osc.frequency);
-    osc.connect(amp); amp.connect(audio.destination);
+    osc.connect(amp); amp.connect(PocketArcade.output(audio));
     osc.onended=()=>{ osc.disconnect(); amp.disconnect(); };
     lfo.onended=()=>{ lfo.disconnect(); depth.disconnect(); };
     osc.start(); lfo.start(); buzz={ osc,lfo };
@@ -46,7 +49,7 @@
     for (const [i,hz] of (win?[523,659,784,1047]:[340,235]).entries()) {
       const at=audio.currentTime+i*.082,end=at+.14,o=audio.createOscillator(),g=audio.createGain();
       o.frequency.value=hz; g.gain.setValueAtTime(.001,at); g.gain.exponentialRampToValueAtTime(.12,at+.012);
-      g.gain.exponentialRampToValueAtTime(.001,end); o.connect(g); g.connect(audio.destination);
+      g.gain.exponentialRampToValueAtTime(.001,end); o.connect(g); g.connect(PocketArcade.output(audio));
       o.onended=()=>{ o.disconnect(); g.disconnect(); }; o.start(at); o.stop(end+.01);
     }
   }
@@ -58,11 +61,13 @@
     show(null); say("在空白处画一笔，抬手开始防守");
   }
   function previewHint() {
+    draftNote="";
     show("ad");
-    setTimeout(()=>{
-      hint=true; show(document.hidden?"pause":null);
+    PocketArcade.rewardTimer(850,()=>{
+      if (modal!=="ad") return;
+      hint=true; show(null);
       say("已显示虚线提示，沿轮廓画一笔");
-    },850);
+    },true);
   }
   function update(now) {
     if (run.phase!=="swarm") return;
@@ -73,7 +78,7 @@
     run.events.length=0; bursts=bursts.filter((e)=>now-e.at<475).slice(-30);
     if (run.phase==="swarm") return;
     const win=run.phase==="won",stars=S.stars(run);
-    if (win && stars>(data.stars[run.level.n]??0)) { data.stars[run.level.n]=stars; save(); }
+    if (win && stars>(data.stars[run.level.n]??0)) save((latest)=>{ latest.stars[run.level.n]=Math.max(stars,latest.stars[run.level.n]??0); });
     cue(win); show("result");
     say(win?`成功保护狗狗 · ${stars} 星`:"狗狗没有躲过去");
   }
@@ -120,8 +125,8 @@
   function fieldView(now) {
     label(`关卡 ${String(run.level.n).padStart(2,"0")} / 30`,24,36,{ size:12,color:dim,font:mono });
     label(run.level.name,23,73,{ size:30,weight:900 });
-    button("pause",270,52,43,42,"Ⅱ",()=>{ if (run.phase==="draw") S.cancel(run); show("pause"); });
-    button("mute",324,52,43,42,data.mute?"♪×":"♪",()=>{ data.mute=!data.mute; save(); wake(); hum(run.phase==="swarm"); });
+    button("pause",270,52,43,42,"Ⅱ",pause);
+    button("mute",324,52,43,42,data.mute?"♪×":"♪",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); hum(run.phase==="swarm"); });
     label(run.phase==="draw"?"墨水":"守护时间",24,119,{ size:13,color:dim });
     const draw=run.phase==="draw",left=draw?Math.max(0,1-run.ink/run.level.ink):Math.max(0,1-run.t/S.TIME);
     box(c,94,112,194,14,7,"#dfd8bf","#c7cab3");
@@ -158,7 +163,7 @@
     box(c,18,154,354,514,18,null,"#88a18b");
     if (draw) {
       mid(draftNote||(hint?"从圆点沿虚线画一笔":"空白处起笔 · 抬手释放 · 保护 10 秒"),703,{ size:13,color:draftNote?"#8b4b40":dim });
-      button("hint",24,731,163,47,hint?"隐藏提示":"提示 · 模拟广告",()=>{ S.cancel(run); if (hint) hint=false; else previewHint(); });
+      button("hint",24,731,163,47,hint?"隐藏提示":"提示 · 模拟广告",()=>{ cancelDraft(); if (hint) hint=false; else previewHint(); });
       button("retry",202,731,164,47,"重开本关",()=>start(run.level.n));
     } else {
       mid(run.t<6?"挡住蜂群！":"狗狗好像没那么怕了",704,{ size:15,color:dim });
@@ -173,7 +178,7 @@
       mid(win?"狗狗得救啦！":"狗狗需要帮忙",239,{ size:29,weight:900 });
       dog(c,195,324,2.05,win?"won":"lost",now);
       mid(win?"★".repeat(stars)+"☆".repeat(3-stars):cause,399,{ size:win?36:17,color:gold });
-      mid(win?`撑满 10 秒 · 用墨 ${Math.round(run.ink/run.level.ink*100)}%`:`坚持了 ${run.t.toFixed(1)} 秒 · 再画一笔试试`,449,{ size:14,color:dim });
+      mid(win?`撑满 10 秒 · 用墨 ${S.inkPercent(run)}%`:`坚持了 ${run.t.toFixed(1)} 秒 · 再画一笔试试`,449,{ size:14,color:dim });
       const next=win&&run.level.n<S.LEVELS;
       big("next",493,next?"下一关":win?"再玩本关":"再试一次",()=>start(run.level.n+Number(next)),true);
       big("levels",551,"选择关卡",()=>{ screen="levels"; show(null); });
@@ -209,9 +214,14 @@
     const r=canvas.getBoundingClientRect();
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const buttonAt=(p)=>buttons.findLast((b)=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h);
+  const buttonAt=(p)=> PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   const canDraw=()=>!modal&&screen==="field"&&run.phase==="draw";
+  function cancelDraft() { S.cancel(run); draftNote=""; }
   canvas.addEventListener("pointerdown",(e)=>{
+    if (!e.isPrimary && e.pointerType==="touch" && press?.draw) {
+      cancelDraft(); press=null;
+      draftNote="请用一根手指重新画线"; say(draftNote); paint(); return;
+    }
     if (!e.isPrimary||e.button!==0) return;
     const p=point(e),b=buttonAt(p);
     if (!b && (!canDraw()||!S.begin(run,p.x,p.y))) {
@@ -243,17 +253,17 @@
       S.extend(run,p.x,p.y);
       if (S.release(run)) say("蜂群出动，守住十秒！");
       else { draftNote="线太短了 · 拉长再松手"; say(draftNote); }
-    } else if (b&&down.id===b.id) b.fn();
+    } else if (b&&down.id===b.id) PocketArcade.activate(canvas, b, e);
     paint();
   });
   function cancel(e) {
     if (press?.pointer!==e.pointerId) return;
-    if (press.draw) S.cancel(run);
+    if (press.draw) { cancelDraft(); say("在空白处画一笔，抬手开始防守"); }
     press=null; paint();
   }
   canvas.addEventListener("pointercancel",cancel); canvas.addEventListener("lostpointercapture",cancel);
-  function pause() { if (canDraw()) S.cancel(run); show("pause"); }
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden && screen==="field" && !modal) pause(); });
+  function pause() { if (canDraw()) cancelDraft(); show("pause"); }
+  PocketArcade.onBackground(()=>{ if (screen==="field" && !modal) pause(); });
   window.addEventListener("keydown",(e)=>{ if (e.key==="Escape"&&screen==="field"&&(!modal||modal==="pause")) { if (modal) show(null); else pause(); } });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

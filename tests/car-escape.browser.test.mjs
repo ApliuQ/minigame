@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
 import { chromium } from "playwright";
@@ -7,17 +8,23 @@ import "../games/car-escape/core.js";
 import "../games/car-escape/levels.js";
 
 const S=globalThis.CarEscape,L=S.levels,startDate=new Date(2026,3,11,12);
-const url=new URL("../games/car-escape/index.html",import.meta.url).href;
+const origin="http://car-escape.test",url=origin+"/games/car-escape/index.html";
 const vector=[[-1,0],[1,0],[0,-1],[0,1]];
 function center(code,length) {
   const v=code>=25,pos=code%25;
   return [65+52*(pos%5+(v?.5:length/2)),275+52*(Math.floor(pos/5)+(v?length/2:.5))];
 }
 
-async function visit(check,fixture) {
+async function visit(check,fixture,viewport={width:390,height:844}) {
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined});
   try {
-    const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    const page=await browser.newPage({viewport,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+    await page.route(origin+"/**",async(route)=>{
+      const path=new URL(route.request().url()).pathname;
+      await route.fulfill({body:await readFile(new URL(".."+path,import.meta.url)),
+        contentType:path.endsWith(".html")?"text/html":path.endsWith(".css")?"text/css":
+          path.endsWith(".svg")?"image/svg+xml":"application/javascript"});
+    });
     const errors=[];
     page.on("pageerror",(e)=>errors.push(e.message));
     await page.clock.install({time:startDate});
@@ -50,7 +57,7 @@ async function visit(check,fixture) {
     const perform=async(l,action,options)=>{
       const [x,y]=center((await cars())[action.i],l.cars[action.i]);
       if(action.d===4) await tap(x,y);
-      else await slide(x,y,action.d,action.distance,options);
+      else await slide(x,y,action.d,action.to!==undefined&&action.to!==S.OUT?action.distance-.4:action.distance,options);
     };
     const solve=async(l,inspect)=>{
       const start={cars:await cars(),gate:await stat("gate")==="true"},path=S.solve(l,start);
@@ -67,7 +74,7 @@ async function visit(check,fixture) {
       assert.equal(await stat("screen"),"win");
     };
     await step();
-    await check({page,tap,stat,shot,step,slide,read,cars,announce,perform,solve});
+    await check({page,tap,stat,shot,step,slide,read,cars,announce,perform,solve,rect});
     assert.deepEqual(errors,[]);
   } finally { await browser.close(); }
 }
@@ -79,7 +86,7 @@ test("Car Escape round one: fresh touch play cancels a drag, rebounds, yields on
     await tap(195,610);
     assert.equal(await stat("screen"),"field");
     await shot("lot");
-    const l=L[0], [x,y]=center(l.start[1],l.cars[1]);
+    const l=L[0], [x,y]=center(l.start[2],l.cars[2]);
     await slide(x,y,0,3,{cancel:true,preview:async()=>{
       assert.ok("前方有障碍 · 松手会弹回" in await labels.read());
       await shot("blocked-preview");
@@ -133,6 +140,49 @@ test("Car Escape round one: fresh touch play cancels a drag, rebounds, yields on
     assert.deepEqual((await read()).stars,{"1":3,"2":1});
     t.diagnostic(`intro completed at par; canceled drag and rebound used 0 steps; observed road wait: ${[...waits].join(", ")}`);
   });
+});
+
+test("Car Escape: ordinary drags stop at the last slot or leave the lot; short-screen pause and mute respond at 21px",async()=>{
+  await visit(async({tap,stat,slide,step,cars,rect,read})=>{
+    await tap(336,55+21*820/rect.height);
+    assert.equal((await read()).mute,true);
+    await tap(195,610);
+    const l=L[0];
+    await tap(334,55+21*820/rect.height);
+    assert.equal(await stat("screen"),"pause");
+    await tap(195,411);
+    await slide(...center(l.start[1],2),0,120*390/(rect.width*52));
+    assert.equal((await cars())[1],16);
+    assert.equal(await stat("moves"),"1");
+    await step(400);
+    await slide(...center(l.start[0],2),2,130*390/(rect.width*52));
+    assert.equal((await cars())[0],S.OUT);
+  },undefined,{width:375,height:667});
+});
+
+test("Car Escape: covered turntables stay labeled and explain non-anchor taps",async()=>{
+  await visit(async({page,tap,stat,step,slide,announce})=>{
+    const labels=await watchCanvasText(page);
+    const levels=[29,30,32,33,34,35,36,37,38,39,40];
+    for(const id of levels) {
+      await labels.clear();
+      await tap(111,680);
+      const l=L[id-1];
+      if(l.district===4) await tap(80,742);
+      await tap(190,241+(id-1)%7*69);
+      assert.equal(await stat("screen"),"field");
+      if(id===32) {
+        await slide(...center(l.start[2],l.cars[2]),2,1);
+        await step(400);
+      }
+      assert.ok("↻" in await labels.read(),`level ${id} turntable overlay`);
+      if(id===32) {
+        await tap(...center(l.start[2]-5,2));
+        assert.match(await announce(),/左端或上端/);
+      }
+      await tap(334,55); await tap(260,479); await tap(54,55);
+    }
+  },{stars:{41:3},mute:true});
 });
 
 test("Car Escape round two: touch solves the final level, exercises gate and turntable, timeout, daily and shop",{timeout:100_000},async(t)=>{

@@ -15,8 +15,8 @@ after(async () => { await browser?.close(); });
 const board = (p) => p.locator("canvas");
 const waitScreen = (p,s) => p.waitForFunction((s) => document.querySelector("canvas").dataset.screen === s,s);
 const saved = (p) => p.evaluate((k) => JSON.parse(localStorage.getItem(k)),key);
-async function session(play,fixture = "") {
-  const page = await browser.newPage({ viewport:{ width:390,height:844 },deviceScaleFactor:2,isMobile:true,hasTouch:true });
+async function session(play,fixture = "",viewport = { width:390,height:844 }) {
+  const page = await browser.newPage({ viewport,deviceScaleFactor:2,isMobile:true,hasTouch:true });
   const errors = [];
   page.on("pageerror",(e) => errors.push(e.message));
   page.on("console",(m) => { if (m.type() === "error") errors.push(m.text()); });
@@ -95,6 +95,20 @@ test("Block Blast: classic touch blocks, revives once, saves high score and paus
     assert.equal((await saved(page)).best,1);
     await tap(page,194,430);
     await waitScreen(page,"ad");
+    await page.evaluate(() => {
+      Object.defineProperty(document,"hidden",{ value:true,configurable:true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitScreen(page,"pause");
+    await page.waitForTimeout(800);
+    assert.equal(await page.evaluate(() => globalThis.played.revived),false);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await waitScreen(page,"pause");
+    await tap(page,195,351);
+    await waitScreen(page,"ad");
     await waitScreen(page,"game");
     assert.deepEqual(await page.evaluate(() => Blast.CENTER.map((i) => globalThis.played.grid[i])),Array(9).fill(0));
     assert.equal(await page.evaluate(() => globalThis.played.revived),true);
@@ -122,6 +136,65 @@ test("Block Blast: classic touch blocks, revives once, saves high score and paus
       return globalThis.played = run;
     };
   `);
+});
+
+test("Block Blast: malformed theme falls back and duplicate stamps count only once", async () => {
+  await session(async (page) => {
+    await page.evaluate((key) => localStorage.setItem(key,JSON.stringify({
+      theme:"length",cleared:[1,1,1,-1,30,"2"],
+    })),key);
+    await page.reload();
+    await waitScreen(page,"home");
+    const reloaded = await watchCanvasText(page);
+    await tap(page,342,50);
+    await page.waitForFunction(() => window.canvasText.has("邮票  1 / 30"));
+    assert.deepEqual((await saved(page)).cleared,[1]);
+    assert.equal((await saved(page)).theme,0);
+    await tap(page,132,551);
+    await waitScreen(page,"levels");
+    assert.ok("1 / 30 张宝石邮票" in await reloaded.read());
+  });
+});
+
+for (const viewport of [{ width:375,height:667 },{ width:360,height:780 },{ width:390,height:844 }]) {
+  test(`Block Blast: 44 px control edges at ${viewport.width}×${viewport.height}`, async () => {
+    await session(async (page) => {
+      const edge = async (x,y,dx,dy) => {
+        const p = await point(page,x,y);
+        await page.touchscreen.tap(p.x+dx,p.y+dy);
+      };
+      await edge(195,478.5,0,21);
+      await waitScreen(page,"game");
+      await edge(342.5,68.5,21,0);
+      assert.equal((await saved(page)).mute,true);
+      await edge(287.5,68.5,0,-21);
+      await waitScreen(page,"pause");
+      await edge(195,474.5,0,21);
+      await waitScreen(page,"home");
+    },"",viewport);
+  });
+}
+
+test("Block Blast: order 15 gives a direct retry when all post-revive placements lose", async () => {
+  await session(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,132,551);
+    await waitScreen(page,"levels");
+    await tap(page,314,382);
+    await waitScreen(page,"game");
+    const run = S.create("adventure",14);
+    for (const [slot,x,y] of [[0,1,3],[2,3,6],[1,3,3],[0,1,0],[2,2,4],[1,2,6],[0,5,2],[1,3,0]]) {
+      await gesture(page,{ slot,x,y,id:run.tray[slot].id });
+      assert.ok(S.place(run,slot,x,y));
+    }
+    await waitScreen(page,"result");
+    const rendered = await labels.read();
+    assert.ok("清除中心后无法保证有通关路线" in rendered);
+    assert.ok(!("模拟广告 · 清中心复活" in rendered));
+    await shot(page,"adventure-revive-unavailable");
+    await tap(page,195,442);
+    await waitScreen(page,"game");
+  });
 });
 
 test("Block Blast: an exhausted adventure does not show the classic revive hint", { timeout:15000 }, async () => {

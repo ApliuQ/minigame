@@ -44,6 +44,104 @@ async function play(fn) {
   } finally { await page.close(); }
 }
 
+test("Veggie Defense: a stale tab can mute without erasing a completed garden", async () => {
+  const context = await browser.newContext({ viewport:{ width:375,height:667 },isMobile:true,hasTouch:true });
+  const origin = "http://veggie.test";
+  try {
+    await context.route(`${origin}/**`,async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const body = await readFile(new URL(`..${path}`,import.meta.url),path.endsWith(".svg") ? undefined : "utf8");
+      const contentType = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" :
+        path.endsWith(".svg") ? "image/svg+xml" : "application/javascript";
+      await route.fulfill({ contentType,body:path === "/games/veggie-defense/core.js" ? `${body}
+        const create = Veggie.create;
+        Veggie.create = (...args) => globalThis.played = create(...args);` : body });
+    });
+    const a = await context.newPage(), b = await context.newPage();
+    const entry = `${origin}/games/veggie-defense/index.html`;
+    for (const page of [a,b]) {
+      await page.clock.install();
+      await page.goto(entry);
+      await page.clock.runFor(85);
+    }
+    await b.evaluate(() => window.addEventListener("storage",(e) => e.stopImmediatePropagation(),true));
+    await a.bringToFront();
+    await tap(a,195,482);
+    assert.equal(await screen(a),"field");
+    await a.evaluate(() => { played.state = "won"; });
+    await tap(a,250,55);
+    assert.equal(await screen(a),"result");
+    await b.bringToFront();
+    await tap(b,346,44);
+    assert.deepEqual(await b.evaluate((k) => JSON.parse(localStorage.getItem(k)),key),{ stars:{ 1:3 },mute:true });
+    await a.bringToFront();
+    await a.reload();
+    await a.clock.runFor(85);
+    await tap(a,195,482);
+    assert.equal((await snapshot(a)).level.n,2);
+  } finally { await context.close(); }
+});
+
+test("Veggie Defense: build roles, 44 px control edges, and mute during building", async () => {
+  await play(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,195,482);
+    await labels.clear();
+    await page.clock.runFor(3500);
+    assert.ok("点空地选择蔬菜塔，准备好后出波" in await labels.read());
+    assert.ok(!("点空白处收起建造面板" in await labels.read()));
+    const [pad] = (await snapshot(page)).level.pads;
+    await tap(page,pad.x,pad.y);
+    const opened = await labels.read();
+    for (const desc of Object.values(S.TOWERS).map((t) => t.desc)) {
+      for (const label of desc.split(" · ")) assert.ok(label in opened,label);
+    }
+    assert.ok("点空白处收起建造面板" in opened);
+    await shot(page,"build-roles");
+    await page.evaluate(() => {
+      const connect = AudioNode.prototype.connect;
+      AudioNode.prototype.connect = function (destination,...args) {
+        if (destination instanceof AudioDestinationNode) window.buildBus = this;
+        return connect.call(this,destination,...args);
+      };
+      const disconnect = AudioNode.prototype.disconnect;
+      AudioNode.prototype.disconnect = function (...args) {
+        if (this === window.buildBus) window.buildBusDisconnected = true;
+        return disconnect.apply(this,args);
+      };
+    });
+    await tap(page,51,705);
+    assert.ok(await page.evaluate(() => Boolean(window.buildBus)));
+    await tap(page,346,57);
+    assert.ok(await page.evaluate(() => window.buildBusDisconnected));
+    const edge = async (x,y,offset = -21) => {
+      const box = await canvas(page).boundingBox();
+      await page.touchscreen.tap(box.x+x*box.width/S.W,box.y+y*box.height/S.H+offset);
+      await page.clock.runFor(36);
+    };
+    for (const [width,height] of [[375,667],[360,780],[390,844]]) {
+      await page.setViewportSize({ width,height });
+      await page.clock.runFor(85);
+      await edge(288,57);
+      assert.equal(await screen(page),"pause");
+      await tap(page,195,366);
+      assert.equal(await screen(page),"field");
+      await edge(165,768.5,21);
+      assert.ok("取消瞄准" in await labels.read());
+      await labels.clear();
+      await edge(165,768.5,21);
+      assert.ok("天降陨石" in await labels.read());
+      await tap(page,pad.x,pad.y);
+      await page.evaluate(() => { played.cash = 300; });
+      await edge(230.5,706);
+      assert.equal((await snapshot(page)).towers[0].rank,2);
+      await edge(325,706);
+      assert.equal((await snapshot(page)).towers[0],null);
+      await tap(page,51,705);
+    }
+  });
+});
+
 for (const n of [1,8]) test(`Veggie Defense: touch clears garden ${n} with three stars and persists progress`, { timeout:85000 }, async () => {
   await play(async (page) => {
     if (n > 1) {

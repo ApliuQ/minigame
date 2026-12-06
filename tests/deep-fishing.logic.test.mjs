@@ -58,3 +58,31 @@ test("Deep Fishing: upgrades, region costs, local-day claims, and capped offline
   assert.equal(D.daily(p,now+86400000).count,0);
   assert.equal(D.daily(p,now+86400000).claimed,false);
 });
+
+test("Deep Fishing: early catches earn useful coins and the trench permits a deep descent",(t)=>{
+  const early=[],depths=[];
+  for(let seed=1;seed<=10;seed++) {
+    const run=D.create(D.profile(),0,seed);
+    D.steer(run,seed%2?72:315);
+    while(run.phase!=="result") {
+      if(run.phase==="up") {
+        const target=run.fish.filter((f)=>f.active&&f.spec!==D.JELLY&&f.d<run.depth&&f.d>run.depth-45)
+          .sort((a,b)=>Math.abs(a.x-run.x)-Math.abs(b.x-run.x))[0];
+        if(target) D.steer(run,target.x);
+      } else if(run.phase==="air") {
+        const target=run.air.find((f)=>f.active&&run.fly>=f.delay);
+        if(target) D.pop(run,target.x,target.y);
+      }
+      D.step(run);
+    }
+    early.push(run.loot);
+    const trench=D.create(D.profile({region:4,upgrades:{line:7}}),4,seed);
+    while(trench.phase==="down") D.step(trench);
+    depths.push(Math.floor(trench.maxDepth));
+    assert.ok(trench.maxDepth>=trench.limit*.7);
+  }
+  early.sort((a,b)=>a-b);
+  const median=(early[4]+early[5])/2;
+  assert.ok(median>=35,`median ${median}: ${early.join(", ")}`);
+  t.diagnostic(`10 scripted coastal casts: median ${median} coins; trench depths ${depths.join(", ")} m`);
+});

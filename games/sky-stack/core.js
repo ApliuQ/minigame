@@ -114,11 +114,13 @@
       block:profile.block,sky:profile.sky,events:[] };
     run.mover=launch(run); return run;
   }
-  function position(mover) {
-    const p=mover.t*mover.speed,along=-mover.start*Math.cos(p)*mover.reach;
+  function position(mover,delta=0) {
+    const p=Math.max(0,mover.t+delta)*mover.speed,along=-mover.start*Math.cos(p)*mover.reach;
     const wind=mover.stage.wind*Math.sin(p*.87+mover.phase)*Math.sin(p*2);
     return mover.axis==="x" ? { x:along,z:wind } : { x:wind,z:along };
   }
+  const isPerfect=(mover,{x,z}=position(mover))=>
+    Math.hypot(x,z)<=Math.max(4.8,mover.reach*mover.speed*.018);
   function step(run,seconds) {
     if (run.state==="play") run.mover.t+=Math.max(0,seconds);
   }
@@ -127,9 +129,9 @@
     const stretch=1+Math.min(8,Math.max(0,(axis==="x"?153:144)-span))/span;
     return poly.map(([u,v])=>axis==="x" ? [x+(u-x)*stretch,v] : [u,z+(v-z)*stretch]);
   }
-  function drop(run) {
+  function drop(run,delta=0) {
     if (run.state!=="play") return false;
-    const mover=run.mover,{ x,z }=position(mover),ideal=Math.hypot(x,z)<=4.8;
+    const mover=run.mover,offset=position(mover,delta),{x,z}=offset,ideal=isPerfect(mover,offset);
     const poly=ideal?mover.form:move(mover.form,x,z),support=run.blocks.at(-1).poly;
     const { keep,shards }=ideal?{ keep:poly,shards:[] }:cut(poly,support);
     const level=run.height+1, size=bounds(keep);
@@ -168,7 +170,7 @@
     }
     return bonus>0 || run.height>best;
   }
-  const api={ W,H,TALL,SEGMENTS,BLOCKS,SKIES,storeFrom,buy,dayKey,seedFor,rect,area,bounds,cut,create,position,step,drop,revive,bank,segment };
+  const api={ W,H,TALL,SEGMENTS,BLOCKS,SKIES,storeFrom,buy,dayKey,seedFor,rect,area,bounds,cut,create,position,isPerfect,step,drop,revive,bank,segment };
   if (typeof module==="object" && module.exports) module.exports=api;
   else root.SkyStack=api;
 })(globalThis);

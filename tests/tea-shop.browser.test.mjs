@@ -9,6 +9,7 @@ import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 const url = new URL("../games/tea-shop/index.html",import.meta.url).href;
 const key = "pocket-arcade:tea-shop:v1";
 const screenshots = process.env.TEA_SHOP_SCREENSHOTS;
+const stationY = (station) => 486.5+station*55;
 let browser;
 before(async () => { browser = await chromium.launch({ executablePath:process.env.CHROMIUM_PATH || undefined }); });
 after(async () => { await browser?.close(); });
@@ -56,6 +57,83 @@ async function visit(play,observe = false) {
   } finally { await page.close(); }
 }
 
+test("Tea Shop: stale mute writes preserve income, stars and the next day", async () => {
+  const context = await browser.newContext({ viewport:{ width:375,height:667 },isMobile:true,hasTouch:true });
+  const origin = "http://tea-shop.test";
+  try {
+    const raw = await readFile(new URL("core.js",url),"utf8");
+    await context.route(`${origin}/**`,async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const body = path === "/games/tea-shop/core.js" ? `${raw}
+        const create = Tea.create;
+        Tea.create = (...args) => globalThis.played = create(...args);` : await readFile(new URL(`..${path}`,import.meta.url));
+      const contentType = path.endsWith(".html") ? "text/html" : path.endsWith(".css") ? "text/css" :
+        path.endsWith(".svg") ? "image/svg+xml" : "application/javascript";
+      await route.fulfill({ body,contentType });
+    });
+    const a = await context.newPage(), b = await context.newPage();
+    for (const page of [a,b]) {
+      await page.clock.install();
+      await page.goto(`${origin}/games/tea-shop/index.html`);
+      await page.clock.runFor(85);
+    }
+    await b.evaluate(() => window.addEventListener("storage",(e) => e.stopImmediatePropagation(),true));
+    await a.bringToFront();
+    await tap(a,196,482);
+    await a.evaluate(() => {
+      Object.assign(played,{ status:"closed",earned:48,served:played.level.targets[0] });
+    });
+    await a.clock.runFor(80);
+    assert.equal(await state(a),"result");
+    await b.bringToFront();
+    await tap(b,347,42);
+    const { coins,stars,mute } = await profile(b);
+    assert.deepEqual({ coins,stars,mute },{ coins:48,stars:{ 1:1 },mute:true });
+    await a.bringToFront();
+    await a.reload();
+    await a.clock.runFor(85);
+    await tap(a,196,482);
+    assert.equal(await a.evaluate(() => played.level.day),2);
+  } finally { await context.close(); }
+});
+
+test("Tea Shop: recipe edges and confirmation before discarding a day's income", async () => {
+  await visit(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,196,482);
+    for (const [width,height] of [[375,667],[360,780],[390,844]]) {
+      await page.setViewportSize({ width,height });
+      await page.clock.runFor(80);
+      const cup = await point(page,125,stationY(0));
+      await page.touchscreen.tap(cup.x,cup.y-21);
+      await page.clock.runFor(35);
+      assert.equal(await page.evaluate(() => played.counter[0]?.job?.value),"short");
+      const tea = await point(page,125,stationY(1));
+      await page.clock.runFor(370);
+      await page.touchscreen.tap(tea.x,tea.y+21);
+      await page.clock.runFor(35);
+      assert.equal(await page.evaluate(() => played.counter[0]?.job?.value),"black");
+      await page.evaluate(() => { played.counter[0] = null; });
+    }
+    await page.evaluate(() => { played.earned = 12; });
+    await tap(page,297,62);
+    await tap(page,195,470);
+    assert.equal(await state(page),"abandon");
+    assert.ok("已赚 12 金币将不计入" in await labels.read());
+    await shot(page,"confirm-abandon");
+    await tap(page,195,394);
+    assert.equal(await state(page),"pause");
+    await tap(page,195,359);
+    assert.equal(await state(page),"shop");
+    assert.equal(await page.evaluate(() => played.earned),12);
+    await tap(page,297,62);
+    await tap(page,195,470);
+    await tap(page,195,461);
+    assert.equal(await state(page),"home");
+    assert.equal((await profile(page))?.coins ?? 0,0);
+  },true);
+});
+
 test("Tea Shop: real touch cooks and serves all day, then buys equipment and persists stars", { timeout:100000 }, async () => {
   await visit(async (page) => {
     await tap(page,347,42);
@@ -72,7 +150,7 @@ test("Tea Shop: real touch cooks and serves all day, then buys equipment and per
       const order = job.orders[0];
       for (const [station,value] of order.values.entries()) {
         const i = S.choices(1,station).findIndex((o) => o[0] === value);
-        await tap(page,125+i*66,511+station*43);
+        await tap(page,125+i*66,stationY(station));
         if (paid === 0 && station === 1) await shot(page,"counter");
         await page.clock.runFor(waits[station]);
         elapsed += 35+waits[station];
@@ -121,7 +199,7 @@ test("Tea Shop: late menu, empty-seat recovery, upgrades, failure and a mid-game
     assert.equal(await state(page),"shop");
     const dessert = S.choices(30,5)[1][0];
     assert.equal(dessert,"cake");
-    await tap(page,191,726);
+    await tap(page,191,stationY(5));
     await page.clock.runFor(1900);
     await deliver(page,1);
     assert.match(await page.locator("#announcement").textContent(),/成品已放回出餐台/);
@@ -149,7 +227,7 @@ test("Tea Shop: late menu, empty-seat recovery, upgrades, failure and a mid-game
       const stations = order.kind === "dessert" ? [5] : [0,1,2,3];
       for (const [j,s] of stations.entries()) {
         const i = S.choices(12,s).findIndex(([id]) => id === order.values[j]);
-        await tap(page,125+i*66,511+s*43);
+        await tap(page,125+i*66,stationY(s));
         await page.clock.runFor(waits[s]);
       }
       await page.clock.runFor(950);

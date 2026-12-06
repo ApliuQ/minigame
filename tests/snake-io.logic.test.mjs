@@ -49,7 +49,8 @@ test("Snake IO: crossing a rival coil spills energy, awards a streak, and endles
   assert.ok(r.coins>=10 && r.events.some((e)=>e.chain===2));
   assert.ok(r.food.some((b)=>b.some((f)=>f.value>2.4)));
   p.x=3; S.step(r); assert.equal(r.phase,"lost");
-  assert.equal(S.revive(r),true); assert.equal(r.phase,"play");
+  assert.equal(r.death.killer,""); assert.equal(r.death.mutual,false);
+  assert.equal(S.revive(r),true); assert.equal(r.phase,"play"); assert.equal(r.death,null);
   p.x=3; S.step(r); assert.equal(r.phase,"lost"); assert.equal(S.revive(r),false);
 });
 
@@ -58,6 +59,7 @@ test("Snake IO: five-minute clock ends a timed match with all entrants ranked by
   let deaths=0;
   for (let i=0;i<18000;i++) {
     S.control(r,i*.007,false); S.step(r);
+    if (i%97===0) assert.ok(r.rank.every((s,j)=>j===0||s.len<=r.rank[j-1].len));
     for (const event of r.events) if (event.target===0) deaths++;
     r.events.length=0;
   }
@@ -70,4 +72,18 @@ test("Snake IO: five-minute clock ends a timed match with all entrants ranked by
   p.coins=30;
   assert.ok(S.buy(p,"hat","leaf") && S.buy(p,"skin","peach")); assert.equal(p.coins,8);
   assert.deepEqual(S.profile(JSON.parse(JSON.stringify(p))),p);
+});
+
+test("Snake IO: reciprocal head collisions record mutual death",()=>{
+  const r=S.create(undefined,"endless",634),p=r.player,a=r.snakes[1];
+  for (const s of r.snakes.slice(2)) { s.alive=false; s.until=Infinity; }
+  for (const s of [p,a]) {
+    s.x=1600; s.y=1600; s.guard=0; s.think=Infinity; s.boostWant=false;
+    s.a=s.want=0;
+  }
+  S.step(r);
+  assert.equal(r.phase,"lost");
+  assert.equal(r.death.killer,a.name);
+  assert.equal(r.death.mutual,true);
+  assert.ok(r.events.some((e)=>e.target===a.id&&e.mutual));
 });

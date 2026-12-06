@@ -61,7 +61,7 @@ test("Merge Manor round 1: touch merge, deliver, restore, organize, and reload f
     await shot("merge");
     assert.equal((await state()).board[17],2);
     await drag(pos(24),pos(25));
-    await tap(110,173); await tap(311,173);
+    await tap(110,152); await tap(311,173);
     assert.equal((await state()).stars,2);
     await tap(60,681); await tap(103,719);
     assert.equal((await state()).done,1);
@@ -69,7 +69,13 @@ test("Merge Manor round 1: touch merge, deliver, restore, organize, and reload f
     await shot("repair-frame");
     await page.clock.runFor(620);
     await shot("repair");
-    await tap(108,763); assert.match(await notice(),/收到每日包裹/);
+    await tap(108,763);
+    assert.equal(await cv.getAttribute("data-modal"),"reward");
+    assert.equal((await state()).daily,-1);
+    await tap(277,450);
+    assert.equal((await state()).daily,-1);
+    await tap(108,763); await tap(117,450);
+    assert.match(await notice(),/收到每日包裹 · 0 体力/);
     await tap(108,763); assert.match(await notice(),/已经领取/);
     await tap(280,719);
     await tap(69,720); await tap(69,720);

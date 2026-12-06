@@ -71,7 +71,7 @@
     const r={ mode,t:0,phase:"play",random:seedRandom(seed),food:Array.from({ length:FN*FN },()=>[]),foodCount:0,snakes:[],
       grid:{ head:new Int32Array(BN*BN),next:new Int32Array((AI+1)*CAP),owner:new Uint8Array((AI+1)*CAP),
         x:new Float32Array((AI+1)*CAP),y:new Float32Array((AI+1)*CAP) },
-      coins:0,paid:0,peak:BASE,revived:false,events:[],rank:[],rankAt:0,eaten:0,
+      coins:0,paid:0,peak:BASE,revived:false,events:[],rank:[],eaten:0,death:null,
     };
     for (let i=0;i<FOOD;i++) refill(r);
     r.player=snake(0,SIZE/2,SIZE/2,-Math.PI/2,0,p.skin,p.hat,BASE);
@@ -214,7 +214,7 @@
     r.rank=r.snakes.filter((s)=>s.alive||s.id===0||r.phase==="done").sort((a,b)=>b.len-a.len||a.id-b.id);
     return r.rank;
   }
-  function defeat(r,s,by) {
+  function defeat(r,s,by,mutual) {
     s.alive=false; s.until=r.t+(s.id?2.1:1.45); s.boost=false;
     const n=size(s);
     for (let i=0;i<n;i+=2) {
@@ -226,8 +226,12 @@
       by.chain=r.t-by.lastKill<9?by.chain+1:1; by.lastKill=r.t;
       if (by.id===0) r.coins+=4+Math.min(10,(by.chain-1)*2);
     }
-    r.events.push({ type:"kill",victim:s.name,killer:by?.name??"",id:by?.id??-1,target:s.id,chain:by?.chain??0,x:s.x,y:s.y });
-    if (s.id===0 && r.mode==="endless") r.phase="lost";
+    const event={ type:"kill",victim:s.name,killer:by?.name??"",id:by?.id??-1,target:s.id,chain:by?.chain??0,x:s.x,y:s.y,mutual };
+    r.events.push(event);
+    if (s.id===0) {
+      r.death=event;
+      if (r.mode==="endless") r.phase="lost";
+    }
   }
   function respawn(r,s,len=BASE) {
     const rand=r.random,near=r.player.alive && s.id!==0;
@@ -247,7 +251,7 @@
   function revive(r) {
     if (r.mode!=="endless"||r.phase!=="lost"||r.revived) return false;
     const len=Math.max(BASE,Math.min(r.player.len*.45,275));
-    respawn(r,r.player,len); r.revived=true; r.phase="play"; leaderboard(r); return true;
+    respawn(r,r.player,len); r.revived=true; r.phase="play"; r.death=null; leaderboard(r); return true;
   }
   function step(r,dt=DT) {
     if (r.phase!=="play") return;
@@ -266,21 +270,21 @@
         else eat(r,s);
       }
     }
-    for (const [s,by] of dead) defeat(r,s,by);
+    for (const [s,by] of dead) defeat(r,s,by,Boolean(by&&dead.some(([victim,killer])=>victim===by&&killer===s)));
     while (r.foodCount<FOOD) refill(r);
     r.peak=Math.max(r.peak,r.player.len);
-    if (r.t>=r.rankAt||dead.length) { leaderboard(r); r.rankAt=r.t+.24; }
     if (r.mode==="timed" && r.t>=LIMIT-1e-7) {
       r.t=LIMIT; r.phase="done"; leaderboard(r);
       r.coins+=Math.max(1,10-r.rank.indexOf(r.player));
-    }
+    } else leaderboard(r);
   }
+  const runCoins=(r)=>r.coins+Math.floor(r.peak/65)-Math.floor(BASE/65);
   function bank(r,p) {
-    const own=r.coins+Math.floor(r.peak/65)-Math.floor(BASE/65),got=own-r.paid,peak=Math.floor(r.peak);
+    const own=runCoins(r),got=own-r.paid,peak=Math.floor(r.peak);
     const change=got>0||peak>p.best;
     r.paid=own; p.coins+=got; p.best=Math.max(p.best,peak); return change;
   }
-  const api={ W,H,SIZE,DT,LIMIT,FOOD,AI,CELL,SKINS,HATS,STYLES,TONES,profile,buy,create,step,control,rad,size,slot,revive,bank,cells };
+  const api={ W,H,SIZE,DT,LIMIT,FOOD,AI,CELL,SKINS,HATS,STYLES,TONES,profile,buy,create,step,control,rad,size,slot,revive,bank,runCoins,cells };
   if (typeof module==="object" && module.exports) module.exports=api;
   else root.SnakeIO=api;
 })(globalThis);

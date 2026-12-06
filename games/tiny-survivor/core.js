@@ -90,9 +90,11 @@
   }
 
   function profileFrom(saved = {}) {
+    if (!saved || typeof saved !== "object" || Array.isArray(saved)) saved = {};
     const num = (value, max = Number.MAX_SAFE_INTEGER) => Number.isFinite(value)
       ? clamp(Math.floor(value), 0, max) : 0;
-    const unlocked = ["chick", ...HEROES.slice(1).filter((h) => saved.unlocked?.includes?.(h.id)).map((h) => h.id)];
+    const owned = Array.isArray(saved.unlocked) ? saved.unlocked : [];
+    const unlocked = ["chick", ...HEROES.slice(1).filter((h) => owned.includes(h.id)).map((h) => h.id)];
     return { coins: num(saved.coins), best: num(saved.best, DURATION),
       perks: Object.fromEntries(Object.keys(CAMP).map((id) => [id, num(saved.perks?.[id], 5)])),
       unlocked, hero: unlocked.includes(saved.hero) ? saved.hero : "chick", mute: saved.mute === true };
@@ -481,6 +483,16 @@
 
   function offer(run) {
     const choices = ENGINE_SKILLS.filter((id) => run.ranks[id] < SKILLS[id].max);
+    run.xp -= run.needed;
+    run.level++;
+    run.needed = 4 + Math.floor((run.level - 1) * 2.5);
+    if (!choices.length) {
+      const heal = Math.min(12, run.player.maxHp - run.player.hp);
+      run.player.hp += heal;
+      run.lootCoins += 12;
+      run.events.push({ type: "supply", heal });
+      return;
+    }
     for (let i = choices.length - 1; i > 0; i--) {
       const j = Math.floor(rand(run) * (i + 1));
       [choices[i], choices[j]] = [choices[j], choices[i]];
@@ -488,9 +500,6 @@
     const owned = choices.find((id) => WEAPONS.includes(id) && run.ranks[id]);
     if (owned) choices.splice(0, 0, ...choices.splice(choices.indexOf(owned), 1));
     run.options = choices.concat("heal", "coins", "ward").slice(0, 3);
-    run.xp -= run.needed;
-    run.level++;
-    run.needed = 4 + Math.floor((run.level - 1) * 2.5);
     run.status = "slow";
     run.slow = 0.1;
     run.events.push({ type: "level" });

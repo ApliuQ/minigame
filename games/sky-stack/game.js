@@ -1,19 +1,19 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.SkyStack,A=globalThis.SkyArt,{ W,H,TALL }=S;
   const canvas=document.querySelector("canvas"),ctx=canvas.getContext("2d",{ alpha:false }),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(canvas);
   const KEY="pocket-arcade:sky-stack:v1",reduce=matchMedia("(prefers-reduced-motion: reduce)");
-  const ink="#293957",pale="#fff4dc",gold="#ffdf9c",dim="#5d6785",sans='system-ui, "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
-  let profile=S.storeFrom();
-  try { profile=S.storeFrom(JSON.parse(localStorage.getItem(KEY))??{}); } catch {}
+  const ink="#293957",pale="#fff4dc",gold="#ffdf9c",dim="#5d6785",sans='system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
+  let profile=PocketArcade.readSave(KEY,S.storeFrom);
   let screen="home",modal=null,run,cam={ x:0,z:0,y:0 },frame=null,last=null,buttons=[],press,tab="block",audio;
   let fragments=[],land,coins=[],banners=[],lostAt=null;
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(text)=>{ notice.textContent=text; };
-  const save=()=>{ try { localStorage.setItem(KEY,JSON.stringify(profile)); } catch {} };
+  const save=PocketArcade.saveStore(KEY,S.storeFrom,(latest)=>{ profile=latest; PocketArcade.mute(audio,profile.mute); paint(); });
   const lobby=()=>{ location.href="../../index.html"; };
-  const sync=()=>{ if (run && S.bank(run,profile)) save(); };
-  function show(value) { modal=value; press=null; last=null; paint(); }
+  const sync=()=>{ if (run && (run.coins>run.paid || run.height>(run.mode==="daily" ? profile.daily[run.date]??0 : profile.best))) save((latest)=>S.bank(run,latest)); };
+  function show(value) { modal=value; press=null; last=value===null&&screen==="field"?performance.now():null; paint(); }
   function home() { sync(); screen="home"; run=null; show(null); }
   function start(mode) {
     run=S.create(profile,mode); cam={ x:0,z:0,y:0 }; screen="field";
@@ -26,7 +26,7 @@
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if (!Audio) return;
       audio??=new Audio();
-      if (audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function sound(kind,streak=0) {
@@ -38,13 +38,16 @@
       o.type=kind==="drop" || kind==="miss" ? "triangle" : "sine";
       o.frequency.setValueAtTime(hz,at); o.frequency.exponentialRampToValueAtTime(hz*(kind==="miss"?.76:.98),out);
       amp.gain.setValueAtTime(.001,at); amp.gain.exponentialRampToValueAtTime(.075,at+.012); amp.gain.exponentialRampToValueAtTime(.001,out);
-      o.connect(amp); amp.connect(audio.destination); o.onended=()=>{ o.disconnect(); amp.disconnect(); };
+      o.connect(amp); amp.connect(PocketArcade.output(audio)); o.onended=()=>{ o.disconnect(); amp.disconnect(); };
       o.start(at); o.stop(out+.004);
     }
   }
   function put(now) {
     if (modal || run.state!=="play") return;
-    S.drop(run);
+    const at=Math.min(now,performance.now());
+    S.drop(run,last===null?0:(at-last)/1000);
+    last=at;
+    now=performance.now();
     for (const e of run.events) {
       if (e.type==="land") {
         land={ ...e,at:now }; sound(e.perfect?"perfect":"drop",e.streak);
@@ -63,11 +66,12 @@
   }
   function resumeAd() {
     show("ad");
-    setTimeout(()=>{
+    PocketArcade.rewardTimer(950,()=>{
+      if (modal!=="ad") return;
       if (!S.revive(run)) { show("result"); return; }
       fragments=[]; land=null; coins=[]; banners=[]; lostAt=null;
-      show(document.hidden?"pause":null); say("已复活，本局无法再复活");
-    },950);
+      show(null); say("已复活，本局无法再复活");
+    },true);
   }
   function box(x,y,w,h,r,fill,stroke) {
     ctx.beginPath(); ctx.roundRect(x,y,w,h,r);
@@ -83,7 +87,7 @@
     const bump=press?.id===id?2:0;
     box(x,y+bump,w,h,12,primary?"#3b557b":"#fcf0da","#6b7b9baa");
     text(label,x+w/2,y+h/2+bump,{ align:"center",size:primary?16:14,color:primary?pale:ink,weight:850 });
-    buttons.push({ id,x,y,w,h,fn });
+    buttons.push({ id,x,y,w,h,fn,guardRepeat:id==="endless"||id==="daily"||id==="resume" });
   }
   function big(id,y,label,fn,primary=false) { button(id,47,y,296,46,label,fn,primary); }
   function header(title,kicker,color=ink) {
@@ -121,7 +125,7 @@
       if (buyingBlocks) e.colors.forEach((c,j)=>box(47+j*18,y+49,13,13,3,c,"#4e598d60"));
       else text(on?"天空随高度渐变":"更换整条航线色调",47,y+56,{ color:dim,size:12 });
       button(e.id,255,y+24,98,41,owned?(on?"使用中":"装备"):`◆ ${e.price}`,()=>{
-        if (S.buy(profile,tab,e.id)) { save(); say(`已装备${e.name}`); } else say("金币不足");
+        if (save((latest)=>S.buy(latest,tab,e.id))) say(`已装备${e.name}`); else say("金币不足");
       },!owned && profile.coins>=e.price);
     });
     big("home",695,"返回首页",home);
@@ -134,13 +138,14 @@
     text(`${run.height} 层`,32,89,{ size:34,weight:950,color:textColor });
     text(`◆ ${run.coins}   /   Perfect ${run.perfect}`,35,124,{ color:sub,size:13,font:mono });
     button("pause",260,62,43,42,"Ⅱ",()=>show("pause"));
-    button("mute",314,62,43,42,profile.mute?"♪×":"♪",()=>{ profile.mute=!profile.mute; save(); wake(); });
+    button("mute",314,62,43,42,profile.mute?"♪×":"♪",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); });
     text(`航段 ${String(Math.floor(run.height/25)+1).padStart(2,"0")} · ${run.mover.stage.name}`,25,177,{ color:textColor,size:13 });
     text(`纪录 ${Math.max(run.prior,run.height)}`,365,177,{ align:"right",color:textColor,size:13 });
     const active=run.state==="play",m=run.mover,t=now-(land?.at??-Infinity),y=base.level*TALL;
     const breathe=reduce.matches?0:Math.sin(m.t*8)*2.3;
+    const offset=active?S.position(m):null;
     if (active) {
-      const { x,z }=S.position(m);
+      const { x,z }=offset;
       if (m.stage.wind && !reduce.matches) {
         ctx.globalAlpha=.4;
         for (let i=0;i<4;i++) {
@@ -160,12 +165,12 @@
         { x:0,z:0,scale:pulse,y:Math.max(0,1-t/105)*11 }:null);
     }
     if (active) {
-      const { x,z }=S.position(m);
-      const aligned=Math.hypot(x,z)<=4.8;
+      const { x,z }=offset;
+      const aligned=S.isPerfect(m,offset);
       A.outline(ctx,m.form.map(([u,v])=>[u+x,v+z]),y+TALL+1,cam,aligned?"#fff2a0":dark?"#d8e5ff85":"#274f6485");
     }
     if (active) {
-      const { x,z }=S.position(m);
+      const { x,z }=offset;
       if (x+z>=0) A.brick(ctx,m.form,y+TALL+11,A.blockColor(run.block,run.height+1),cam,{ x,z,y:breathe,scale:1 });
       if (m.coin) A.coin(ctx,...A.project(m.coin.x,y+TALL+44+breathe,m.coin.z,cam),m.t*4);
     }
@@ -197,7 +202,8 @@
     ctx.fillStyle="#172038ac"; ctx.fillRect(0,0,W,H); buttons=[];
     box(20,209,350,modal==="result"?457:397,22,"#fff1db","#fff9ec");
     if (modal==="result") {
-      mid("本次施工完成",256,{ size:28,weight:900 });
+      mid("本次施工完成",248,{ size:28,weight:900 });
+      mid("积木与塔顶重叠太少，没能搭上",279,{ size:13,color:dim });
       mid(`${run.height} 层`,314,{ size:45,weight:950 });
       mid(`Perfect ${run.perfect}   /   金币 +${run.coins}`,358,{ size:15,color:dim,font:mono });
       mid(`最高纪录 ${Math.max(run.prior,run.height)} 层`,391,{ color:dim });
@@ -219,9 +225,9 @@
   function draw(now) {
     frame=null; buttons=[];
     if (screen==="field" && !modal && !document.hidden) {
-      const dt=last===null?0:Math.min(.05,(now-last)/1000); last=now;
+      const dt=last===null?0:Math.max(0,(now-last)/1000); last=now;
       S.step(run,dt);
-      const b=S.bounds(run.blocks.at(-1).poly),r=reduce.matches?1:1-Math.exp(-12*dt);
+      const b=S.bounds(run.blocks.at(-1).poly),r=reduce.matches?1:1-Math.exp(-12*Math.min(.05,dt));
       cam.x+=(b.x-cam.x)*r; cam.z+=(b.z-cam.z)*r; cam.y+=(run.height*TALL-cam.y)*r;
       fragments=fragments.filter((e)=>now-e.at<1060); coins=coins.filter((e)=>now-e.at<620); banners=banners.filter((b)=>now-b.at<1550);
       if (lostAt!==null && now-lostAt>(reduce.matches?100:730)) show("result");
@@ -242,7 +248,7 @@
     const r=canvas.getBoundingClientRect();
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const buttonAt=(p)=>buttons.findLast((b)=>p.x>=b.x&&p.x<b.x+b.w&&p.y>=b.y&&p.y<b.y+b.h);
+  const buttonAt=(p)=> PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   const canDrop=()=>!modal&&screen==="field"&&run.state==="play";
   canvas.addEventListener("pointerdown",(e)=>{
     if (!e.isPrimary || e.button!==0) return;
@@ -252,18 +258,20 @@
   });
   canvas.addEventListener("pointerup",(e)=>{
     if (press?.pointer!==e.pointerId) return;
-    const id=press.id,b=buttonAt(point(e)); press=null;
-    if (id && b?.id===id) b.fn();
-    else if (!id && !b && canDrop()) put(performance.now());
+    const id=press.id,p=point(e); press=null;
+    if (p.x<0||p.x>=W||p.y<0||p.y>=H) { paint(); return; }
+    const b=buttonAt(p);
+    if (id && b?.id===id) PocketArcade.activate(canvas, b, e);
+    else if (!id && !b && canDrop()) put(e.timeStamp);
     paint();
   });
   function cancel(e) { if (press?.pointer===e.pointerId) { press=null; paint(); } }
   canvas.addEventListener("pointercancel",cancel); canvas.addEventListener("lostpointercapture",cancel);
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden && canDrop()) show("pause"); });
+  PocketArcade.onBackground(()=>{ if (canDrop()) show("pause"); });
   window.addEventListener("keydown",(e)=>{
     if (e.repeat) return;
     if (e.key==="Escape" && screen==="field" && (canDrop()||modal==="pause")) show(modal?null:"pause");
-    if (e.code==="Space" && canDrop()) { e.preventDefault(); wake(); put(performance.now()); }
+    if (e.code==="Space" && canDrop()) { e.preventDefault(); wake(); put(e.timeStamp); }
   });
   new ResizeObserver(fit).observe(canvas); window.addEventListener("resize",fit); fit();
-})();
+});

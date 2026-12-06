@@ -17,7 +17,7 @@
     { name:"琥珀", fill:"#ffd475", dark:"#b87942", light:"#fff2bd" },
     { name:"紫晶", fill:"#d9aeff", dark:"#8262bc", light:"#f6e3ff" },
   ];
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const mono = 'Consolas, "Courier New", monospace';
   function box(ctx,x,y,w,h,r,color,edge,width = 1) {
     ctx.beginPath(); ctx.roundRect(x,y,w,h,r);

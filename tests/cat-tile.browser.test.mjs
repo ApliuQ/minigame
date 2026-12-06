@@ -15,9 +15,9 @@ after(async () => {
   await browser?.close();
 });
 
-async function playInBrowser(run) {
+async function playInBrowser(run, { viewport = { width: 390, height: 844 }, deviceScaleFactor = 2, setup } = {}) {
   const page = await browser.newPage({
-    viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    viewport, deviceScaleFactor, isMobile: true, hasTouch: true,
   });
   page.setDefaultTimeout(3500);
   const errors = [];
@@ -26,6 +26,7 @@ async function playInBrowser(run) {
     if (message.type() === "error") errors.push(message.text());
   });
   try {
+    await setup?.(page);
     await page.goto(url);
     await screen(page, "home");
     await run(page);
@@ -175,4 +176,123 @@ test("Cat Tile: tray overflow, undo, simulated ad, visibility pause, and return 
     await page.touchscreen.tap(lobby.x, lobby.y);
     await page.getByRole("heading", { name: "口袋游乐场" }).waitFor();
   });
+});
+
+test("Cat Tile: malformed save fields don't prevent tutorial settlement", { timeout: 20_000 }, async () => {
+  await playInBrowser(async (page) => {
+    await page.evaluate(() => localStorage.setItem("pocket-arcade:cat-tile:v1", JSON.stringify({
+      levels: "bad", daily: { "2026-12-04": 3, "2026-02-30": 2, "2026-12-05": "3" }, endless: -1, mute: true,
+    })));
+    await page.reload();
+    await screen(page, "home");
+    await tap(page, 195, 419);
+    await screen(page, "game");
+    await finish(page, C.makeBoard({ level: 1 }));
+    assert.deepEqual(await progress(page), {
+      levels: { 1: 3 }, daily: { "2026-12-04": 3 }, endless: 0, mute: true,
+    });
+    await saveShot(page, "recovered-save");
+  });
+});
+
+test("Cat Tile: pause and mute respond at the 44 px target edges on a short phone viewport", async () => {
+  await playInBrowser(async (page) => {
+    await tap(page, 195, 419);
+    await screen(page, "game");
+    const mute = await point(page, 347, 60.5);
+    await page.touchscreen.tap(mute.x, mute.y + 20);
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem("pocket-arcade:cat-tile:v1"))?.mute === true);
+    const pause = await point(page, 287, 60.5);
+    await page.touchscreen.tap(pause.x, pause.y + 20);
+    await screen(page, "pause");
+    await saveShot(page, "short-pause-edge");
+  }, { viewport: { width: 375, height: 667 }, deviceScaleFactor: 1 });
+});
+
+test("Cat Tile: a pending simulated reward survives backgrounding and grants once", { timeout: 20_000 }, async () => {
+  await playInBrowser(async (page) => {
+    await tap(page, 195, 419);
+    await screen(page, "game");
+    const board = C.makeBoard({ level: 1 }), id = board.solution[0];
+    await pick(page, board, id);
+    await tap(page, 76, 750);
+    await pick(page, board, id);
+    await tap(page, 76, 750);
+    await screen(page, "reward");
+    await tap(page, 195, 481);
+    await page.evaluate(() => {
+      Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await screen(page, "pause");
+    await page.waitForTimeout(800);
+    await page.evaluate(() => {
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await tap(page, 195, 392);
+    await screen(page, "game");
+    const notice = page.locator("#announcement");
+    assert.match(await notice.textContent(), /已领取 1 次「撤回」/);
+    await saveShot(page, "reward-resumed");
+    await tap(page, 76, 750);
+    assert.match(await notice.textContent(), /已撤回一步/);
+    await pick(page, board, id);
+    await tap(page, 76, 750);
+    assert.match(await notice.textContent(), /本局已用完/);
+  });
+});
+
+test("Cat Tile: trying undo after stashing explains the lost history", async () => {
+  await playInBrowser(async (page) => {
+    await tap(page, 270, 601);
+    await screen(page, "game");
+    const board = C.makeBoard({ mode: "endless" }), state = C.createSession(board);
+    for (let i = 0; i < 3; i++) {
+      const tile = state.tiles.find(({ id, kind }) => C.isFree(state, id)
+        && state.tray.every((held) => state.tiles[held].kind !== kind));
+      assert.ok(tile);
+      C.select(state, tile.id);
+      await pick(page, board, tile.id);
+    }
+    await tap(page, 196, 750);
+    await tap(page, 76, 750);
+    assert.match(await page.locator("#announcement").textContent(), /暂存已清空撤回记录 · 再取一张后可撤回/);
+    await saveShot(page, "stash-undo-note");
+    await tap(page, 235, 681);
+    await tap(page, 76, 750);
+    assert.match(await page.locator("#announcement").textContent(), /已撤回一步/);
+  });
+});
+
+if (process.env.CAT_TILE_PERF) test("Cat Tile level 20: touch release to completed Canvas draw stays within a frame", { timeout: 25_000 }, async (t) => {
+  await playInBrowser(async (page) => {
+    await tap(page, 195, 419);
+    await screen(page, "game");
+    await saveShot(page, "level20-opening");
+    await page.evaluate(() => { window.measureTiles = true; });
+    await finish(page, C.makeBoard({ level: 20 }));
+    const samples = await page.evaluate(() => window.tileLatency);
+    assert.equal(samples.length, 87);
+    samples.sort((a, b) => a - b);
+    const at = (p) => samples[Math.ceil(samples.length * p) - 1];
+    t.diagnostic(`${samples.length} touch releases · completed Canvas draw median ${at(.5).toFixed(1)} ms, p95 ${at(.95).toFixed(1)} ms`);
+    assert.ok(at(.95) <= 20, `p95 ${at(.95).toFixed(1)} ms exceeds 20 ms`);
+  }, { setup: (page) => page.addInitScript(() => {
+    localStorage.setItem("pocket-arcade:cat-tile:v1", JSON.stringify({
+      levels: Object.fromEntries(Array.from({ length: 19 }, (_, i) => [i + 1, 3])), mute: true,
+    }));
+    window.tileLatency = [];
+    let release;
+    window.addEventListener("pointerup", (event) => {
+      if (window.measureTiles && event.target instanceof HTMLCanvasElement) release = event.timeStamp;
+    }, true);
+    const observe = () => new MutationObserver(() => {
+      if (release !== undefined) {
+        window.tileLatency.push(performance.now() - release);
+        release = undefined;
+      }
+    }).observe(document.querySelector("canvas"), { attributeFilter: ["data-screen"] });
+    document.addEventListener("DOMContentLoaded", observe, { once: true });
+  }) });
 });

@@ -1,22 +1,23 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.CatRunner,A=globalThis.CatRunnerArt,{W,H,STEP}=S;
   const cv=document.querySelector("canvas"),c=cv.getContext("2d",{alpha:false}),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(cv);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)"),renderList=[];
   const {cream,ink,mint,gold,rose}=A,lavender="#d1cee8",soft="#a9accd";
   const names={magnet:"磁铁",double:"双倍",jet:"喷气背包",board:"滑板"};
   const tips={hurdle:"↑ 上划，跳过矮栏",rail:"↓ 下划，从高杆下翻滚",train:"↑ 提前跳上车顶，或者横划换道"};
   const number=(n)=>Math.floor(n).toLocaleString("zh-CN");
-  let p;
-  try { p=S.load(JSON.parse(localStorage.getItem(S.KEY))); } catch { p=S.load(null); }
+  let p=PocketArcade.readSave(S.KEY,S.load);
   let view="home",shop="avatar",run,report,pointer,buttons=[],audio,frame=null,last=null,carry=0;
-  let toast="",until=0,flash=0,adUntil=0,adRemaining=0,adLast=null;
+  let toast="",until=0,flash=0,adTimer;
   const paint=()=>{ if(frame===null) frame=requestAnimationFrame(draw); };
   const say=(text)=>{ notice.textContent=text; };
-  const save=()=>{ try { localStorage.setItem(S.KEY,JSON.stringify(p)); } catch {} };
+  const save=PocketArcade.saveStore(S.KEY,S.load,(latest)=>{ p=latest; PocketArcade.mute(audio,p.mute); paint(); });
   const tell=(text)=>{ toast=text; until=performance.now()+1950; say(text); paint(); };
   function go(where) {
-    view=where;pointer=null;buttons=[];last=null;carry=0;toast="";until=0;adLast=null;paint();
+    if (view==="ad" && where!=="ad") { adTimer?.cancel(); adTimer=null; }
+    view=where;pointer=null;buttons=[];last=null;carry=0;toast="";until=0;paint();
   }
   function start() {
     const day=S.dayKey(),seed=(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;
@@ -24,14 +25,14 @@
     say("开始酷跑，横划换道，向上跳、向下滚");
   }
   function finish() {
-    report=S.bank(p,run); save(); go("result");
+    report=save((latest)=>S.bank(latest,run)); go("result");
     say(`本局 ${number(run.score)} 分，获得 ${run.coins+(report?.reward||0)} 金币`);
   }
   function caught() {
     if(run.revived) finish();
     else { go("caught"); say("被保安狗追上，可免费模拟复活一次"); }
   }
-  function beginAd() { go("ad"); adRemaining=1.1; adUntil=performance.now()+1100; }
+  function beginAd() { go("ad"); adTimer=PocketArcade.rewardTimer(1100,continueRun,true); }
   function continueRun() {
     if(S.revive(run)) { go("run"); tell("已复活 · 两秒保护"); }
   }
@@ -40,7 +41,7 @@
     try {
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if(!Audio) return; audio??=new Audio();
-      if(audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function ping(kind) {
@@ -52,7 +53,7 @@
       const time=audio.currentTime+i*.052,o=audio.createOscillator(),g=audio.createGain();
       o.type=kind==="warning"?"triangle":"sine"; o.frequency.value=hz;
       g.gain.setValueAtTime(kind==="coin"?.02:.056,time);g.gain.exponentialRampToValueAtTime(.001,time+.098);
-      o.connect(g);g.connect(audio.destination);o.onended=()=>{o.disconnect();g.disconnect();};o.start(time);o.stop(time+.11);
+      o.connect(g);g.connect(PocketArcade.output(audio));o.onended=()=>{o.disconnect();g.disconnect();};o.start(time);o.stop(time+.11);
     });
   }
   function pullEvents() {
@@ -73,13 +74,6 @@
     run.events.length=0;
   }
   function step(now) {
-    if(view==="ad") {
-      if(document.hidden) { adLast=null; return; }
-      if(adLast===null) adUntil=now+adRemaining*1000;
-      adLast=now; adRemaining=Math.max(0,(adUntil-now)/1000);
-      if(adRemaining<=0) continueRun();
-      return;
-    }
     if(view!=="run"||document.hidden) { last=null; return; }
     const dt=last===null?0:Math.min(.085,(now-last)/1000);last=now;carry+=dt;
     while(carry>=STEP&&!run.dead) { S.tick(run); carry-=STEP; }
@@ -89,7 +83,7 @@
   }
   const box=(...args)=>A.box(c,...args),oval=(...args)=>A.oval(c,...args),line=(...args)=>A.line(c,...args);
   function text(text,x,y,size=15,color=cream,align="center",weight=800,width=W-26) {
-    c.textAlign=align;c.textBaseline="middle";c.font=`${weight} ${size}px system-ui, "Microsoft YaHei", sans-serif`;
+    c.textAlign=align;c.textBaseline="middle";c.font=`${weight} ${size}px system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif`;
     c.fillStyle=color;c.fillText(text,x,y,width);
   }
   function button(id,x,y,w,h,title,fn,{accent=false,color=cream,enabled=true,size=15,fill="#343656"}={}) {
@@ -117,7 +111,7 @@
   }
   function home(now) {
     button("lobby",22,35,72,40,"大厅",()=>{location.href="../../index.html";});
-    button("mute",301,35,67,40,p.mute?"静音":"声音",()=>{p.mute=!p.mute;save();wake();});
+    button("mute",301,35,67,40,p.mute?"静音":"声音",()=>{save((latest)=>{ latest.mute=!latest.mute; });wake();});
     tag("POCKET ARCADE  /  18",105,108,180,cream,"#544266");
     text("喵喵酷跑",195,173,56,cream,"center",950);
     text("穿过日落车站，把保安狗甩在身后。",195,226,15,cream);
@@ -172,7 +166,7 @@
       else A.board(c,88,y+45,.88,item);
       text(item.name,139,y+44,15,cream,"left",850,100);
       button("equip-"+i,252,y+23,91,41,selected?"使用中":owned.includes(i)?"装备":`${item.cost} 金币`,()=>{
-        if(S.equip(p,shop,i)) { save(); ping("letter"); tell(`已装备${item.name}`); }
+        if(save((latest)=>S.equip(latest,shop,i))) { ping("letter"); tell(`已装备${item.name}`); }
         else tell("金币不足 · 继续酷跑收集");
       },{enabled:!selected,accent:!owned.includes(i)});
     }
@@ -209,7 +203,7 @@
       text("回到跑道时，从原地继续。",195,317,15,lavender);
       button("resume",53,365,284,55,"继续酷跑",()=>go("run"),{accent:true,size:18});
       button("end",53,438,284,48,"结束本局并结算",finish);
-      button("mute",53,507,284,49,p.mute?"打开声音":"静音",()=>{p.mute=!p.mute;save();wake();});
+      button("mute",53,507,284,49,p.mute?"打开声音":"静音",()=>{save((latest)=>{ latest.mute=!latest.mute; });wake();});
     } else if(view==="caught") {
       text("被保安狗追上了",195,269,29,rose);
       text(`${number(run.z)} 米  ·  ${number(run.score)} 分`,195,327,17,lavender);
@@ -220,7 +214,7 @@
       text("模拟广告",195,294,35);
       text("无需联网 · 即将回到跑道",195,351,15,lavender);
       box(67,405,256,13,7,"#212442");
-      box(67,405,Math.max(1,256*(1-adRemaining/1.1)),13,7,mint);
+      box(67,405,Math.max(1,256*adTimer.progress()),13,7,mint);
     } else {
       text(report?.best?"新纪录！":"本次酷跑",195,250,34,report?.best?gold:cream);
       text(`${number(run.score)} 分  ·  ${number(run.z)} 米`,195,305,20);
@@ -260,7 +254,7 @@
     const r=cv.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
   }
-  const at=({x,y})=>buttons.find((b)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  const at=({x,y})=> PocketArcade.targetAt(cv, W, H, buttons, x, y);
   function swipe(p) {
     if(!pointer||pointer.done||pointer.button||view!=="run") return;
     const dx=p.x-pointer.x,dy=p.y-pointer.y;
@@ -281,7 +275,7 @@
     const p=point(e),old=pointer;
     if(apply&&!old.button) swipe(p);
     pointer=null;
-    if(apply&&old.button) { const b=at(p);if(b?.id===old.button)b.fn(); }
+    if(apply&&old.button) { const b=at(p);if(b?.id===old.button)PocketArcade.activate(cv, b, e); }
     paint();
   }
   cv.addEventListener("pointerup",(e)=>release(e,true));
@@ -295,14 +289,10 @@
       else if(view==="pause") go("run");
     }
   });
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden) {
-      if(view==="run") go("pause");
-      adLast=null;
-      if(audio?.state==="running") void audio.suspend().catch(()=>{});
-    }
-    else paint();
+  PocketArcade.onBackground(()=>{
+    if(view==="run") go("pause");
   });
-  window.addEventListener("resize",paint);
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) paint(); });
+  window.addEventListener("resize",()=>{ pointer=null; paint(); });
   paint();
-})();
+});

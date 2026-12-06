@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import P from "../games/star-merge/physics.js";
@@ -13,7 +14,7 @@ before(async () => {
 });
 after(async () => { await browser?.close(); });
 
-async function inBrowser(play, virtual = false) {
+async function inBrowser(play, virtual = false, setup) {
   const page = await browser.newPage({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
   });
@@ -31,6 +32,7 @@ async function inBrowser(play, virtual = false) {
         Math.random = () => { Math.random = random; return 42 / 4294967296; };
       });
     }
+    await setup?.(page);
     await page.goto(url);
     if (virtual) await page.clock.runFor(60);
     await screen(page, "home");
@@ -150,7 +152,126 @@ test("Star Merge: seeded drag play produces a real overflow result, screenshots 
     await tap(page, 195, 444);
     await page.clock.runFor(40);
     await screen(page, "flight");
+    await tap(page, 195, 444);
+    await page.clock.runFor(50);
+    assert.match(await page.locator("#announcement").textContent(), /松手投放/);
+    await page.clock.runFor(280);
+    await tap(page, 195, 444);
+    assert.match(await page.locator("#announcement").textContent(), /已投放/);
   }, true);
+});
+
+test("Star Merge: visibility leaves atlas intact and grants a pending reward on return", { timeout: 25_000 }, async () => {
+  await inBrowser(async (page) => {
+    const tapAndRun = async (x, y, ms = 45) => {
+      await tap(page, x, y); await page.clock.runFor(ms);
+    };
+    const hidden = (value) => page.evaluate((value) => {
+      if (value) Object.defineProperty(document, "hidden", { value: true, configurable: true });
+      else delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    }, value);
+    await tapAndRun(195, 419);
+    await tapAndRun(229, 55);
+    await hidden(true); await page.clock.runFor(200); await hidden(false);
+    await screen(page, "atlas");
+    await shot(page, "atlas-retained");
+    await tapAndRun(195, 657);
+    await tapAndRun(195, 221, 1100);
+    await tapAndRun(285, 721);
+    await tapAndRun(285, 721);
+    await screen(page, "reward");
+    await tapAndRun(195, 465);
+    await hidden(true);
+    await page.clock.runFor(730);
+    await screen(page, "reward");
+    await hidden(false);
+    await page.clock.runFor(45);
+    await screen(page, "reward");
+    await page.clock.runFor(700);
+    await screen(page, "flight");
+    const note = page.locator("#announcement");
+    assert.match(await note.textContent(), /已补充一次「摇晃舱室」/);
+    await shot(page, "reward-resumed");
+    await tapAndRun(285, 721);
+    assert.match(await note.textContent(), /轻摇/);
+    await tapAndRun(285, 721);
+    assert.match(await note.textContent(), /本局已用完/);
+  }, true);
+});
+
+test("Star Merge: sized touch targets work on three portrait viewports", async () => {
+  await inBrowser(async (page) => {
+    await tap(page, 195, 419);
+    await screen(page, "flight");
+    let muted = false;
+    for (const [width, height] of [[375,667],[360,780],[390,844]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      const edge = async (x, y) => {
+        const center = await point(page, x, y);
+        await page.touchscreen.tap(center.x, center.y + 20);
+      };
+      await edge(352.5, 55.5);
+      muted = !muted;
+      assert.equal((await saved(page)).mute, muted);
+      await edge(290.5, 55.5);
+      await screen(page, "pause");
+      if (width === 375) await shot(page, "short-pause-edge");
+      await edge(195, 379);
+      await screen(page, "flight");
+    }
+  });
+});
+
+test("Star Merge: Saturn's opaque surface extends to its collision boundary", async () => {
+  await inBrowser(async (page) => {
+    const [inside, outside] = await page.evaluate(() => {
+      const r = StarPhysics.TIERS[7].radius, tile = document.createElement("canvas");
+      tile.width = tile.height = 160;
+      const ctx = tile.getContext("2d", { willReadFrequently: true });
+      StarArt.planet(ctx, 7, 80, 80, r);
+      return [.94, 1.04].map((ratio) => ctx.getImageData(80, 80 - Math.round(r * ratio), 1, 1).data[3]);
+    });
+    assert.ok(inside > 215, `Saturn inside the hit radius is only ${inside}/255 opaque`);
+    assert.equal(outside, 0);
+  });
+});
+
+if (process.env.STAR_MERGE_PERF) test("Star Merge: live cadence with 44 dense bodies", { timeout: 25_000 }, async (t) => {
+  await inBrowser(async (page) => {
+    await tap(page, 195, 419);
+    await screen(page, "flight");
+    const intervals = (await frames(page, 4200)).sort((a,b)=>a-b);
+    const count = await page.evaluate(() => window.stressCount);
+    const p95 = intervals[Math.floor(intervals.length*.95)];
+    t.diagnostic(`${count} bodies · ${intervals.length} frame intervals · p95 ${p95.toFixed(1)} ms · max ${intervals.at(-1).toFixed(1)} ms`);
+    assert.equal(count, 44);
+    assert.ok(intervals.length > 185 && p95 <= 26, `dense scene p95 ${p95.toFixed(1)} ms`);
+    await shot(page, "dense-review");
+  }, false, (page) => page.route("**/physics.js", async (route) => {
+    const body = await readFile(new URL("../games/star-merge/physics.js", import.meta.url), "utf8");
+    await route.fulfill({ contentType: "application/javascript", body: body + `
+      { const create = StarPhysics.createWorld;
+        function fill(world) {
+          world.bodies.length = 0;
+          world.events.length = 0;
+          for(let row=0;row<5;row++) for(let col=0;col<(row===4?8:9);col++)
+            StarPhysics.addBody(world,(row+col)%2,52+col*35+(row%2)*2,650-row*30);
+        }
+        StarPhysics.createWorld = () => {
+          const world = create(42);
+          fill(world);
+          window.stressCount = world.bodies.length;
+          return world;
+        };
+        const step = StarPhysics.step;
+        StarPhysics.step = (world) => {
+          if (world.bodies.length < 44) fill(world);
+          step(world);
+        };
+      }` });
+  }));
 });
 
 test("Star Merge: dragging to the HUD cancels the drop and returning to the bay restores aim", async () => {

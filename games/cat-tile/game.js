@@ -1,10 +1,11 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
 
   const C = globalThis.CatTile;
   const A = globalThis.CatArt;
   const { WIDTH: W, HEIGHT: H, TILE_W, TILE_H } = C;
   const canvas = document.querySelector("canvas");
+  PocketArcade.guardRestarts(canvas);
   const ctx = canvas.getContext("2d", { alpha: false });
   const announcement = document.querySelector("#announcement");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -18,21 +19,27 @@
       hint: "保留已消除的牌，其余归位并重排为可解盘面。" },
   };
 
-  function readProgress() {
-    try {
-      const saved = JSON.parse(localStorage.getItem(saveKey)) ?? {};
-      return {
-        levels: saved.levels ?? {},
-        daily: saved.daily ?? {},
-        endless: Number.isSafeInteger(saved.endless) && saved.endless >= 0 ? saved.endless : 0,
-        mute: saved.mute === true,
-      };
-    } catch {
-      return { levels: {}, daily: {}, endless: 0, mute: false };
-    }
+  function records(value, validKey) {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter(([key, stars]) =>
+      validKey(key) && Number.isInteger(stars) && stars >= 1 && stars <= 3));
   }
 
-  const progress = readProgress();
+  function normalize(saved) {
+    return {
+      levels: records(saved.levels, (key) => /^[1-9]\d*$/.test(key) && Number(key) <= C.levelCount),
+      daily: records(saved.daily, (key) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return false;
+        const date = new Date(`${key}T00:00:00Z`);
+        return Number.isFinite(+date) && date.toISOString().slice(0, 10) === key;
+      }),
+      endless: Number.isSafeInteger(saved.endless) && saved.endless >= 0 ? saved.endless : 0,
+      mute: saved.mute === true,
+    };
+  }
+
+  let progress = PocketArcade.readSave(saveKey,normalize);
+  const background = document.createElement("canvas");
   let scene = "home";
   let dialog = null;
   let session = null;
@@ -45,19 +52,18 @@
   let lastKind = null;
   let particles = [];
   let burst = null;
+  let cssWidth = W, cssHeight = H;
+  let visibleTiles = null;
+  let undoBarrier = null;
 
   const { ink, muted, rust, cream, accent, teal, serif } = A;
   const tileTrayX = (i) => 48 + 49 * i;
   const reserveX = (i) => 235 + 41 * i;
   const unlocked = () => Math.min(C.levelCount, 1 + Object.keys(progress.levels).length);
 
-  function persist() {
-    try {
-      localStorage.setItem(saveKey, JSON.stringify(progress));
-    } catch {
-      // The whole game remains playable when the host disallows storage.
-    }
-  }
+  const persist = PocketArcade.saveStore(saveKey,normalize,(latest) => {
+    progress = latest; PocketArcade.mute(audio,progress.mute); invalidate();
+  });
 
   function say(text) {
     announcement.textContent = text;
@@ -80,7 +86,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const notes = type === "match" ? [523.25, 659.25, 783.99]
         : type === "win" ? [523.25, 659.25, 783.99, 1046.5]
           : type === "lost" ? [261.63, 196] : [type === "tool" ? 392 : 523.25];
@@ -94,7 +100,7 @@
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.exponentialRampToValueAtTime(type === "tap" ? 0.045 : 0.095, start + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
-        oscillator.connect(gain).connect(audio.destination);
+        oscillator.connect(gain).connect(PocketArcade.output(audio));
         oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
         oscillator.start(start);
         oscillator.stop(start + duration);
@@ -115,6 +121,7 @@
   }
 
   function changeScene(next) {
+    (dialog?.previous ?? dialog)?.timer?.cancel();
     scene = next;
     dialog = null;
     pressed = null;
@@ -126,6 +133,8 @@
 
   function begin(mode, level = 1, date = C.dateKey()) {
     session = C.createSession(C.makeBoard({ mode, level, date }));
+    visibleTiles = null;
+    undoBarrier = null;
     lastKind = null;
     changeScene("game");
     sound("tool");
@@ -142,14 +151,31 @@
   }
 
   function setDialog(type) {
+    dialog?.timer?.cancel();
     dialog = type ? { type } : null;
     pressed = null;
     invalidate();
   }
 
+  function pauseGame() {
+    if (dialog?.type === "pause") { pressed = null; return; }
+    const previous = dialog;
+    previous?.timer?.pause();
+    dialog = { type: "pause", previous };
+    pressed = null;
+    invalidate();
+  }
+
+  function resumeGame() {
+    if (document.hidden) return;
+    dialog = dialog.previous ?? null;
+    dialog?.timer?.resume();
+    pressed = null;
+    invalidate();
+  }
+
   function toggleMute() {
-    progress.mute = !progress.mute;
-    persist();
+    persist((latest) => { latest.mute = !latest.mute; });
     if (!progress.mute) sound("tap");
     announcement.textContent = progress.mute ? "音效已关闭" : "音效已开启";
     invalidate();
@@ -158,10 +184,11 @@
   function win() {
     const { mode, level, date } = session.board;
     const stars = C.stars(session);
-    if (mode === "levels") progress.levels[level] = Math.max(progress.levels[level] ?? 0, stars);
-    if (mode === "daily") progress.daily[date] = Math.max(progress.daily[date] ?? 0, stars);
-    if (mode === "endless") progress.endless = Math.max(progress.endless, level);
-    persist();
+    persist((latest) => {
+      if (mode === "levels") latest.levels[level] = Math.max(latest.levels[level] ?? 0, stars);
+      if (mode === "daily") latest.daily[date] = Math.max(latest.daily[date] ?? 0, stars);
+      if (mode === "endless") latest.endless = Math.max(latest.endless, level);
+    });
     say(`整理完成，获得 ${stars} 星`);
     setDialog("won");
     sound("win");
@@ -188,6 +215,7 @@
       return;
     }
     lastKind = outcome.kind;
+    visibleTiles = null;
     if (outcome.matched) {
       celebrate(outcome.kind, outcome.combo, tileTrayX(Math.min(6, current.tray.length + 1)), 619);
       if (outcome.status !== "won") sound("match", outcome.combo);
@@ -204,7 +232,9 @@
 
   function handleTool(tool) {
     if (!C.toolReady(session, tool)) {
-      say(tools[tool].hint);
+      say(tool === "undo" && undoBarrier
+        ? `${undoBarrier === "stash" ? "暂存" : "洗牌"}已清空撤回记录 · 再取一张后可撤回`
+        : tool === "undo" ? "还没取牌 · 取牌后可撤回" : tools[tool].hint);
       return;
     }
     if (!session.charges[tool]) {
@@ -216,6 +246,8 @@
       return;
     }
     if (!C.useTool(session, tool)) return;
+    if (tool !== "undo") undoBarrier = tool;
+    visibleTiles = null;
     lastKind = null;
     burst = null;
     particles = [];
@@ -224,35 +256,40 @@
     say({ undo: "已撤回一步", stash: "已暂存 3 张，可以逐张点回", shuffle: "已重新整理，盘面仍可解" }[tool]);
   }
 
+  function finishReward(request, current) {
+    if (dialog !== request || session !== current) return;
+    if (C.grantTool(current, request.tool)) say(`已领取 1 次「${tools[request.tool].name}」`);
+    setDialog(request.returnTo);
+    sound("tool");
+  }
   function simulateReward() {
     const request = dialog;
     const current = session;
     if (request.waiting) return;
     request.waiting = true;
+    request.timer = PocketArcade.rewardTimer(750, () => finishReward(request, current));
+    request.timer.resume();
     invalidate();
-    setTimeout(() => {
-      if (dialog !== request || session !== current) return;
-      if (C.grantTool(current, request.tool)) say(`已领取 1 次「${tools[request.tool].name}」`);
-      setDialog(request.returnTo);
-      sound("tool");
-    }, 750);
   }
 
   function button(key, x, y, w, h, label, action, options = {}) {
-    const { fill = cream, color = ink, stroke = "#d8b598", size = 17, radius = 13, depth = false } = options;
+    const { fill = cream, color = ink, stroke = "#d8b598", size = 17, radius = 13, depth = false, minTouch = 0 } = options;
     const down = pressed?.key === key;
     if (depth) A.box(ctx, x, y + 5, w, h, radius, "#79392d");
     A.box(ctx, x, y + (down ? 2 : 0), w, h, radius, fill, stroke);
     if (label) A.text(ctx, label, x + w / 2, y + h / 2 + (down ? 2 : 0),
       { align: "center", color, size, weight: 700 });
-    if (action) hits.push({ key, x, y, w, h, action });
+    if (action) {
+      const hw = Math.max(w, minTouch * W / cssWidth), hh = Math.max(h, minTouch * H / cssHeight);
+      hits.push({ key, x: x + (w - hw) / 2, y: y + (h - hh) / 2, w: hw, h: hh, action });
+    }
   }
 
   function centered(label, y, options) {
     A.text(ctx, label, W / 2, y, { ...options, align: "center" });
   }
 
-  function backdrop() {
+  function backdrop(ctx) {
     const gradient = ctx.createLinearGradient(0, 0, W, H);
     gradient.addColorStop(0, "#fff3dc");
     gradient.addColorStop(0.55, "#f6e3cd");
@@ -269,7 +306,7 @@
   }
 
   function soundButton(x, y) {
-    button("mute", x, y, 44, 43, "", toggleMute, { radius: 12 });
+    button("mute", x, y, 44, 43, "", toggleMute, { radius: 12, minTouch: 44 });
     ctx.save();
     ctx.translate(x + 10, y + 11);
     A.path(ctx, "M1 7 H5 L12 2 V20 L5 15 H1 Z", rust, null);
@@ -367,10 +404,10 @@
     const { board, tray, reserve } = session;
     A.text(ctx, "喵铺三消  /  CAT TILE", 24, 37, { color: rust, size: 11, weight: 800 });
     A.text(ctx, stageName(board), 23, 74, { size: 31, weight: 900, font: serif, maxWidth: 233 });
-    button("pause", 268, 39, 44, 43, "", () => setDialog("pause"), { radius: 12 });
-    A.box(ctx, 284, 51, 4, 19, 2, rust);
-    A.box(ctx, 292, 51, 4, 19, 2, rust);
-    soundButton(322, 39);
+    button("pause", 265, 39, 44, 43, "", pauseGame, { radius: 12, minTouch: 44 });
+    A.box(ctx, 281, 51, 4, 19, 2, rust);
+    A.box(ctx, 289, 51, 4, 19, 2, rust);
+    soundButton(325, 39);
 
     A.box(ctx, 19, 105, 352, 77, 16, "#ffefd9", "#ddbea0");
     A.text(ctx, board.mode === "daily" ? board.date : board.isTutorial ? "试营业 · 三张一套" : "整理进度",
@@ -391,14 +428,15 @@
       A.icon(ctx, 6, W / 2, 367, 67);
       centered(reserve.length ? "别忘了暂存区里的牌" : "牌桌收拾干净了", 420, { color: muted });
     }
-    for (const tile of session.tiles) {
-      if (!session.remaining.has(tile.id)) continue;
-      const free = C.isFree(session, tile.id);
+    visibleTiles ??= session.tiles.filter((tile) => session.remaining.has(tile.id)).map((tile) => {
       const key = `tile-${tile.id}`;
+      return { tile, free: C.isFree(session, tile.id), hit: { key,
+        x: tile.x - TILE_W / 2, y: tile.y - TILE_H / 2, w: TILE_W, h: TILE_H, action: () => pick(tile.id) } };
+    });
+    for (const { tile, free, hit } of visibleTiles) {
       A.card(ctx, tile.kind, tile.x, tile.y, TILE_W, TILE_H, { blocked: !free, layer: tile.layer,
-        highlight: free && (pressed?.key === key || (board.isTutorial && lastKind === tile.kind)) });
-      if (!dialog) hits.push({ key, x: tile.x - TILE_W / 2, y: tile.y - TILE_H / 2,
-        w: TILE_W, h: TILE_H, action: () => pick(tile.id) });
+        highlight: free && (pressed?.key === hit.key || (board.isTutorial && lastKind === tile.kind)) });
+      if (!dialog) hits.push(hit);
     }
 
     A.text(ctx, "收集槽", 26, 575, { size: 13, weight: 800 });
@@ -486,7 +524,7 @@
     if (type === "pause") {
       A.icon(ctx, 9, 195, 274, 58);
       centered("休息一下", 326, { size: 31, font: serif, weight: 900 });
-      primary("resume", 366, "继续整理", () => setDialog(null));
+      primary("resume", 366, "继续整理", resumeGame);
       secondary("restart", 432, "重新开局", restart);
       secondary("home", 485, "回到店铺", () => changeScene("home"));
       secondary("lobby", 538, "返回游戏大厅", quit);
@@ -538,6 +576,8 @@
   function render(now) {
     frame = null;
     const { width, height } = canvas.getBoundingClientRect();
+    cssWidth = width || W;
+    cssHeight = height || H;
     const dpr = Math.min(3, window.devicePixelRatio || 1);
     const pixelWidth = Math.max(1, Math.round(width * dpr));
     const pixelHeight = Math.max(1, Math.round(height * dpr));
@@ -545,7 +585,14 @@
     if (canvas.height !== pixelHeight) canvas.height = pixelHeight;
     ctx.setTransform(pixelWidth / W, 0, 0, pixelHeight / H, 0, 0);
     hits = [];
-    backdrop();
+    if (background.width !== pixelWidth || background.height !== pixelHeight) {
+      background.width = pixelWidth;
+      background.height = pixelHeight;
+      const layer = background.getContext("2d", { alpha: false });
+      layer.setTransform(pixelWidth / W, 0, 0, pixelHeight / H, 0, 0);
+      backdrop(layer);
+    }
+    ctx.drawImage(background, 0, 0, W, H);
     if (scene === "home") showHome();
     if (scene === "levels") showLevels();
     if (scene === "game") showGame(now);
@@ -562,7 +609,7 @@
   }
 
   function hitAt({ x, y }) {
-    return hits.findLast((hit) => x >= hit.x && x < hit.x + hit.w && y >= hit.y && y < hit.y + hit.h);
+    return PocketArcade.targetAt(canvas, W, H, hits, x, y);
   }
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -585,26 +632,36 @@
     const hit = hitAt(point);
     const activate = hit?.key === pressed.key && Math.hypot(pressed.x - point.x, pressed.y - point.y) < 24;
     pressed = null;
-    if (activate) hit.action();
+    if (activate) {
+      PocketArcade.activate(canvas, hit, event);
+      if (hit.key.startsWith("tile-") || hit.key.startsWith("reserve-")) {
+        if (frame !== null) cancelAnimationFrame(frame);
+        render(performance.now());
+        return;
+      }
+    }
     invalidate();
   });
 
   function cancelPointer(event) {
-    if (pressed?.id === event.pointerId) pressed = null;
-    invalidate();
+    if (pressed?.id === event.pointerId) {
+      pressed = null;
+      invalidate();
+    }
   }
 
   canvas.addEventListener("pointercancel", cancelPointer);
   canvas.addEventListener("lostpointercapture", cancelPointer);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && scene === "game" && session.status === "playing") setDialog("pause");
+  PocketArcade.onBackground(() => {
+    if (scene === "game" && (session.status === "playing" || dialog?.type === "reward")) pauseGame();
   });
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && scene === "game" && (!dialog || dialog.type === "pause")) {
-      setDialog(dialog ? null : "pause");
+      if (dialog) resumeGame();
+      else pauseGame();
     }
   });
   new ResizeObserver(invalidate).observe(canvas);
   window.addEventListener("resize", invalidate);
   invalidate();
-})();
+});

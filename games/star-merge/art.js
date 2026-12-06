@@ -16,7 +16,7 @@
     ["#ffffff", "#a6deff", "#506cd3"], ["#fff6c0", "#ffa766", "#b5426b"],
     ["#a582ef", "#59357e", "#101029"],
   ];
-  const font = '"Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
+  const font = '"Pocket CJK", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const mono = 'Consolas, "Courier New", monospace';
   const tau = Math.PI * 2;
   const sprites = [];
@@ -131,7 +131,7 @@
     const [highlight, mid, shadow] = palette[tier];
     if (tier === 7 || tier === 10) {
       ellipse(ctx, 0, 0, r * 0.97, r * 0.46, shadow + "a0", mid + "ba", r * 0.025, -0.26);
-      if (tier === 7) texture(ctx, tier, r * 0.74);
+      if (tier === 7) texture(ctx, tier, r * 0.976);
       else {
         ellipse(ctx, 0, 0, r * 0.78, r * 0.78,
           radial(ctx, -r * 0.25, -r * 0.2, r, [[0.1, "#050515"], [0.71, "#11102d"], [1, "#b073dd"]]),
@@ -169,10 +169,15 @@
 
   function planet(ctx, tier, x, y, radius = P.TIERS[tier].radius, rotation = 0) {
     const size = radius * (2 + 6 / P.TIERS[tier].radius);
+    const image = sprite(tier);
+    if (!rotation) {
+      ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
+      return;
+    }
     ctx.save();
     ctx.translate(x, y);
-    if (rotation) ctx.rotate(rotation);
-    ctx.drawImage(sprite(tier), -size / 2, -size / 2, size, size);
+    ctx.rotate(rotation);
+    ctx.drawImage(image, -size / 2, -size / 2, size, size);
     ctx.restore();
   }
 
@@ -205,5 +210,20 @@
     return canvas;
   }
 
-  root.StarArt = { ink, quiet, mint, lilac, amber, panel, mono, box, text, ellipse, path, radial, cross, planet, space };
+  function bay(density) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(312 * density);
+    canvas.height = Math.ceil(360 * density);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(canvas.width / 312, 0, 0, canvas.height / 360, 0, 0);
+    ctx.translate(-39, -310);
+    ellipse(ctx, 195, 482, 140, 147, null, "#728dca15");
+    ellipse(ctx, 195, 482, 104, 111, null, "#728dca20");
+    ellipse(ctx, 195, 482, 67, 73, null, "#728dca25");
+    path(ctx, "M195 314 V643 M45 481 H345", null, "#728dca1a");
+    for (let i = 0; i < 11; i++) path(ctx, `M${46 + i * 30} 661 v7`, null, "#7796cc75");
+    return canvas;
+  }
+
+  root.StarArt = { ink, quiet, mint, lilac, amber, panel, mono, box, text, ellipse, path, radial, cross, planet, space, bay };
 })(globalThis);

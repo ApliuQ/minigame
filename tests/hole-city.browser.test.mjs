@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test, before, after } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/hole-city/core.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url = new URL("../games/hole-city/index.html",import.meta.url).href;
 const screenshots = process.env.HOLE_CITY_SCREENSHOTS;
@@ -142,6 +143,49 @@ test("Hole City: plays a full 120-second battle with four opponents, visibility 
     assert.equal(new Set(stats.names).size,5);
     assert.ok(stats.eaten > 0);
     await shot(page,"ranking");
+  });
+});
+
+test("Hole City: held drag stays horizontal after resize; short-screen controls and spectator HUD work", async () => {
+  await visit(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,195,471);
+    assert.ok(Object.keys(await labels.read()).some((s) => s.startsWith("开局护盾")));
+    await shot(page,"arena-shield");
+    const drag = await dragStart(page);
+    await steer(drag,1,0);
+    await page.clock.runFor(170);
+    await page.setViewportSize({ width:360,height:640 });
+    await page.clock.runFor(80);
+    await steer(drag,1 + 8 / drag.d,0);
+    await page.clock.runFor(160);
+    const velocity = await page.evaluate(() => ({ x:played.player.vx,y:played.player.vy }));
+    assert.ok(velocity.x > 15 && Math.abs(velocity.y) < 2,JSON.stringify(velocity));
+    await dragEnd(drag);
+    const edge = async (x,y,dy) => {
+      const p = await point(page,x,y);
+      await page.touchscreen.tap(p.x,p.y+dy);
+      await page.clock.runFor(45);
+    };
+    await edge(344,60,-21);
+    assert.equal((await saved(page)).mute,true);
+    await edge(292,60,-21);
+    assert.equal(await state(page),"pause");
+    await tap(page,195,393);
+    await page.evaluate(() => {
+      const { player,players } = played;
+      Object.assign(players[1],{ x:player.x+100,y:player.y,r:40 });
+      played.time=HoleSim.SHIELD_TIME;
+    });
+    await page.clock.runFor(45);
+    assert.ok("大洞在附近 · 趁现在多吃小物件" in await labels.read());
+    await shot(page,"arena-warning");
+    await labels.clear();
+    await page.evaluate(() => { played.player.state="gone"; });
+    await page.clock.runFor(4500);
+    assert.ok("观战中 · 镜头跟随领先者，等待结算" in await labels.read());
+    assert.ok(!("单指拖动 · 比洞口小的都能吃" in await labels.read()));
+    await shot(page,"arena-spectator");
   });
 });
 

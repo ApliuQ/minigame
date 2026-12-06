@@ -1,31 +1,36 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S = globalThis.Blast, A = globalThis.BlastArt;
   const canvas = document.querySelector("canvas"), ctx = canvas.getContext("2d",{ alpha:false });
+  PocketArcade.guardRestarts(canvas);
   const notice = document.querySelector("#announcement"), reduced = matchMedia("(prefers-reduced-motion: reduce)");
   const W = 390,H = 820,X = 27,Y = 225,C = 42,TRAY = 619,LIFT = 62;
   const KEY = "pocket-arcade:block-blast:v1";
-  let store = { best:0,cleared:[],theme:0,mute:false };
-  try {
-    const prior = JSON.parse(localStorage.getItem(KEY));
-    if (prior) store = {
+  function normalize(prior) {
+    return {
       best:Number.isFinite(prior.best) ? Math.max(0,Math.floor(prior.best)) : 0,
-      cleared:Array.isArray(prior.cleared) ? prior.cleared.filter((n) => Number.isInteger(n) && n >= 0 && n < S.LEVELS) : [],
-      theme:A.themes[prior.theme] ? prior.theme : 0,mute:prior.mute === true,
+      cleared:Array.isArray(prior.cleared) ? [...new Set(prior.cleared.filter((n) => Number.isInteger(n) && n >= 0 && n < S.LEVELS))] : [],
+      theme:Number.isInteger(prior.theme) && prior.theme >= 0 && prior.theme < A.themes.length ? prior.theme : 0,mute:prior.mute === true,
     };
-  } catch {}
+  }
+  let store = PocketArcade.readSave(KEY,normalize);
   let run, screen = "home", modal, buttons = [], down, drag, effect, frame = null, audio, adTimer;
-  let playable = [], invalidUntil = 0;
+  let playable = [], invalidUntil = 0, reviveAvailable;
   const theme = () => A.themes[store.theme];
-  const save = () => { try { localStorage.setItem(KEY,JSON.stringify(store)); } catch {} };
+  const save = PocketArcade.saveStore(KEY,normalize,(latest) => { store=latest; PocketArcade.mute(audio,store.mute); paint(); });
   const lobby = () => { location.href = "../../index.html"; };
   const say = (value) => { notice.textContent = value; };
   const paint = () => { if (frame === null) frame = requestAnimationFrame(draw); };
   const slots = [0,1,2].map((n) => ({ x:25 + n*115,y:TRAY,w:110,h:105 }));
   function show(next) { modal = next; down = drag = null; paint(); }
-  function home() { screen = "home"; run = effect = null; clearTimeout(adTimer); show(null); }
-  function refresh() { playable = run.tray.map((p) => S.available(run,p)); }
+  function cancelAd() { adTimer?.cancel(); adTimer = null; }
+  function home() { screen = "home"; run = effect = null; cancelAd(); show(null); }
+  function refresh() {
+    playable = run.tray.map((p) => S.available(run,p));
+    reviveAvailable = S.canRevive(run);
+  }
   function start(mode,index) {
+    cancelAd();
     run = S.create(mode,index); refresh();
     screen = "game"; effect = null; invalidUntil = 0; show(null);
     say(mode === "classic" ? "经典模式开始" : `宝石冒险第 ${index + 1} 关`);
@@ -37,7 +42,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const scale = level ? [440,554,659,880,1109,1318].slice(0,Math.min(6,level+2)) : [340];
       scale.forEach((f,i) => {
         const at = audio.currentTime + i*.056,end = at+.13;
@@ -47,16 +52,16 @@
         amp.gain.setValueAtTime(.001,at);
         amp.gain.exponentialRampToValueAtTime(level ? .085 : .045,at+.012);
         amp.gain.exponentialRampToValueAtTime(.001,end);
-        osc.connect(amp).connect(audio.destination);
+        osc.connect(amp).connect(PocketArcade.output(audio));
         osc.onended = () => { osc.disconnect(); amp.disconnect(); };
         osc.start(at); osc.stop(end);
       });
     } catch {}
   }
   function maintain(move) {
-    if (run.mode === "classic" && run.score > store.best) { store.best = run.score; save(); }
+    if (run.mode === "classic" && run.score > store.best) save((latest) => { latest.best = Math.max(latest.best,run.score); });
     if (run.status === "won" && !store.cleared.includes(run.level.index)) {
-      store.cleared.push(run.level.index); save();
+      save((latest) => { if (!latest.cleared.includes(run.level.index)) latest.cleared.push(run.level.index); });
     }
     if (run.status !== "play") {
       if (!move?.cells.length) show("result");
@@ -88,13 +93,20 @@
   }
   function ad() {
     show("ad");
-    adTimer = setTimeout(() => {
+    adTimer = PocketArcade.rewardTimer(750, () => {
+      adTimer = null;
       const cells = S.revive(run);
       if (!cells) { show("result"); return; }
       refresh(); effect = null; show(null); say("已清除中心九宫格，继续挑战");
       if (cells.length) burst({ cells,rows:[],cols:[],praise:null,delta:0 });
       sound(2);
-    },750);
+    });
+    adTimer.resume();
+  }
+  function resume() {
+    if (document.hidden) return;
+    show(adTimer ? "ad" : null);
+    adTimer?.resume();
   }
   function bx(x,y,w,h,r,fill,edge,weight) { A.box(ctx,x,y,w,h,r,fill,edge,weight); }
   function txt(value,x,y,opt) { A.text(ctx,value,x,y,{ color:theme().ink,...opt }); }
@@ -112,7 +124,7 @@
   function audioButton(y) {
     const t = theme();
     button("audio",320,y,45,41,store.mute ? "♫ ×" : "♫",() => {
-      store.mute = !store.mute; save(); sound();
+      save((latest) => { latest.mute = !latest.mute; }); sound();
       say(store.mute ? "音效已关闭" : "音效已开启");
     },{ size:store.mute ? 12 : 19,color:t.gold });
   }
@@ -285,7 +297,7 @@
       panel(199,394,"主题配色","换一种糖纸，玩法不变");
       A.themes.forEach((item,i) => {
         const y = 303+i*64;
-        button(`theme-${i}`,48,y,294,52,"",() => { store.theme = i; save(); say(`当前主题：${item.name}`); },{ fill:item.bg,edge:item.edge });
+        button(`theme-${i}`,48,y,294,52,"",() => { save((latest) => { latest.theme = i; }); say(`当前主题：${item.name}`); },{ fill:item.bg,edge:item.edge });
         for (let j = 0; j < 3; j++) A.tile(ctx,item,j+1,66+j*23,y+16,21);
         txt(item.name,152,y+26,{ color:item.ink,size:15 });
         txt(store.theme === i ? "使用中" : "使用",323,y+26,{ color:item.gold,align:"right",size:12 });
@@ -293,10 +305,10 @@
       back(533,"返回首页",home);
     } else if (modal === "pause") {
       panel(220,374,"歇一会儿",run.level ? "宝石冒险" : "经典模式");
-      action("resume",328,"继续",() => show(null));
-      back(402,"重新开始",() => start(run.mode,run.level?.index));
-      back(451,"返回首页",home);
-      back(500,"返回游戏大厅",lobby);
+      action("resume",328,"继续",resume);
+      back(400,"重新开始",() => start(run.mode,run.level?.index));
+      back(455,"返回首页",home);
+      back(510,"返回游戏大厅",lobby);
     } else if (modal === "ad") {
       panel(304,177,"模拟补给","仅本地模拟 · 不播放广告");
       mid("正在清理中心 3 × 3 区域…",428,{ color:t.gold,size:15 });
@@ -305,9 +317,10 @@
       panel(208,395,won ? "宝石已寄出！" : run.status === "timeout" ? "步数用尽" : "没有落点了",
         won ? `第 ${run.level.index+1} 关 · ${run.turn} 步完成` : run.level ? "还有宝石未收齐" : `最高纪录  ${store.best.toLocaleString()}`);
       mid(run.score.toLocaleString(),331,{ size:49,color:t.ink,weight:950 });
-      mid(won ? "订单完成 · 获得新邮戳" : "本局得分",373,{ color:t.dim,size:13 });
+      mid(won ? "订单完成 · 获得新邮戳" : run.level && run.status === "stuck" && !run.revived && !reviveAvailable
+        ? "清除中心后无法保证有通关路线" : "本局得分",373,{ color:t.dim,size:13 });
       const retry = () => start(run.mode,run.level ? run.level.index + Number(next) : undefined);
-      if (S.canRevive(run)) {
+      if (reviveAvailable) {
         action("revive",403,"模拟广告 · 清中心复活",ad);
         back(468,"重新开始",retry);
       } else action("again",419,next ? "下一关" : "再来一局",retry);
@@ -346,7 +359,7 @@
     return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
   const inside = (p,r) => p.x >= r.x && p.x < r.x+r.w && p.y >= r.y && p.y < r.y+r.h;
-  const hit = (p) => buttons.findLast((b) => inside(p,b));
+  const hit = (p) => PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   canvas.addEventListener("pointerdown",(e) => {
     if (!e.isPrimary || e.button !== 0) return;
     const p = point(e), b = hit(p), slot = slots.findIndex((r) => inside(p,r));
@@ -373,19 +386,22 @@
       say("未放置 · 不扣步数");
       setTimeout(paint,1270);
     }
-    else if (b && b.id === pressed) b.fn();
+    else if (b && b.id === pressed) PocketArcade.activate(canvas, b, e);
     paint();
   });
   function cancel(e) { if (e.pointerId === down?.id) { down = drag = null; paint(); } }
   canvas.addEventListener("pointercancel",cancel);
   canvas.addEventListener("lostpointercapture",cancel);
-  document.addEventListener("visibilitychange",() => {
-    if (document.hidden && screen === "game" && !modal) show(run.status === "play" ? "pause" : "result");
+  PocketArcade.onBackground(() => {
+    if (modal === "ad") { adTimer.pause(); show("pause"); }
+    else if (screen === "game" && !modal) show(run.status === "play" ? "pause" : "result");
   });
   window.addEventListener("keydown",(e) => {
-    if (e.key === "Escape" && screen === "game" && run.status === "play" && (!modal || modal === "pause")) show(modal ? null : "pause");
+    if (e.key !== "Escape" || screen !== "game") return;
+    if (modal === "pause") resume();
+    else if (!modal && run.status === "play") show("pause");
   });
   new ResizeObserver(fit).observe(canvas);
   window.addEventListener("resize",fit);
   fit();
-})();
+});

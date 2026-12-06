@@ -1,19 +1,20 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.CandyMatch,A=globalThis.CandyArt,{ W,H }=A;
   const cv=document.querySelector("canvas"),c=cv.getContext("2d",{ alpha:false }),live=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(cv);
   const key="pocket-arcade:candy-match:v1",ink="#523653",muted="#79566b",paper="#fff4de",CELL=44,X=19,Y=209;
-  const sans='system-ui, "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
-  let data={ stars:{},mute:false };
-  try {
-    const saved=JSON.parse(localStorage.getItem(key));
-    if (saved) {
-      for (let n=1;n<=S.COUNT;n++) if ([1,2,3].includes(saved.stars?.[n])) data.stars[n]=saved.stars[n];
-      data.mute=saved.mute===true;
+  const sans='system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif',mono="ui-monospace, Consolas, monospace";
+  function normalize(saved) {
+    const stars={};
+    if (saved.stars && typeof saved.stars==="object" && !Array.isArray(saved.stars)) {
+      for (let n=1;n<=S.COUNT;n++) if (Object.hasOwn(saved.stars,n)&&[1,2,3].includes(saved.stars[n])) stars[n]=saved.stars[n];
     }
-  } catch {}
+    return { stars,mute:saved.mute===true };
+  }
+  let data=PocketArcade.readSave(key,normalize);
   const unlocked=()=>{ let n=1; while (n<S.COUNT&&data.stars[n]) n++; return n; };
-  const save=()=>{ try { localStorage.setItem(key,JSON.stringify(data)); } catch {} };
+  const save=PocketArcade.saveStore(key,normalize,(latest)=>{ data=latest; PocketArcade.mute(audio,data.mute); paint(); });
   const tell=(s)=>{ live.textContent=s; };
   const durations={ swap:132,burst:236,fall:244,transform:285,shuffle:420,party:600,spread:320,delivery:300 };
   const labels={ score:"达到分数",collect:"收集点心",jelly:"清除果冻",ice:"解开冰层",choc:"清除巧克力",cherry:"运送樱桃" };
@@ -38,12 +39,12 @@
   function ad() {
     if (!run.tools.ad) return;
     adReturn=modal; mode("field","ad");
-    setTimeout(()=>{
+    PocketArcade.rewardTimer(720,()=>{
       if (modal!=="ad") return;
       S.more(run); idle=performance.now();
-      if (document.hidden) pause(); else mode("field");
+      mode("field");
       tell("模拟广告完成，增加五步");
-    },720);
+    },true);
   }
   function wake() {
     if (data.mute) return;
@@ -51,7 +52,7 @@
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if (!Audio) return;
       audio??=new Audio();
-      if (audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function pip(hz,dur=.14,gain=.05,start=0,vowel=false) {
@@ -60,7 +61,7 @@
     o.type=vowel?"sawtooth":"triangle"; o.frequency.setValueAtTime(hz,t); o.frequency.exponentialRampToValueAtTime(hz*.79,t+dur);
     filter.type="bandpass"; filter.frequency.value=vowel?1190:850; filter.Q.value=vowel?3:.45;
     a.gain.setValueAtTime(.001,t); a.gain.exponentialRampToValueAtTime(gain,t+.024); a.gain.exponentialRampToValueAtTime(.001,t+dur);
-    o.connect(filter); filter.connect(a); a.connect(audio.destination);
+    o.connect(filter); filter.connect(a); a.connect(PocketArcade.output(audio));
     o.onended=()=>{ o.disconnect(); filter.disconnect(); a.disconnect(); }; o.start(t); o.stop(t+dur+.002);
   }
   function speak(f) {
@@ -83,7 +84,7 @@
     if (active) { frameNumber++; speak(active); return; }
     idle=now;
     if (run.phase==="won") {
-      data.stars[run.level.n]=Math.max(data.stars[run.level.n]??0,S.stars(run)); save();
+      save((latest)=>{ latest.stars[run.level.n]=Math.max(latest.stars[run.level.n]??0,S.stars(run)); });
       mode("field","won"); tell(`通关，获得 ${S.stars(run)} 星`);
     }
     if (run.phase==="out") { mode("field","out"); tell("步数用完"); }
@@ -109,7 +110,7 @@
     if (!disabled) btns.push({ id,x,y,w,h,fn });
   }
   const wide=(id,y,v,fn,p=false)=>btn(id,43,y,304,48,v,fn,p);
-  function soundBtn() { btn("sound",315,32,52,41,data.mute?"♪×":"♪",()=>{ data.mute=!data.mute; save(); wake(); }); }
+  function soundBtn() { btn("sound",315,32,52,41,data.mute?"♪×":"♪",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); }); }
   function homeView() {
     A.backdrop(c,0); soundBtn();
     text("NO. 14  /  POCKET ARCADE",27,52,12,muted,"left",800,mono);
@@ -276,7 +277,7 @@
   function point(e) {
     const r=cv.getBoundingClientRect(); return { x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height };
   }
-  const button=(x,y)=>btns.findLast((b)=>x>=b.x&&x<b.x+b.w&&y>=b.y&&y<b.y+b.h);
+  const button=(x,y)=> PocketArcade.targetAt(cv, W, H, btns, x, y);
   function cell(x,y) {
     const col=Math.floor((x-X)/CELL),row=Math.floor((y-Y)/CELL);
     return col>=0&&col<S.COL&&row>=0&&row<S.ROW?row*S.COL+col:-1;
@@ -305,7 +306,7 @@
     const p=pointer,{ x,y }=point(e); pointer=null;
     if (!apply) { paint(); return; }
     if (p.button) {
-      const b=button(x,y); if (b?.id===p.button) b.fn(); paint(); return;
+      const b=button(x,y); if (b?.id===p.button) PocketArcade.activate(cv, b, e); paint(); return;
     }
     if (modal||active||view!=="field") return;
     if (tool&&cell(x,y)!==p.i) { paint(); return; }
@@ -324,6 +325,6 @@
       if (modal==="pause") resume(); else if (!modal) pause();
     }
   });
-  document.addEventListener("visibilitychange",()=>{ if (document.hidden&&view==="field"&&!modal) pause(); });
+  PocketArcade.onBackground(()=>{ if (view==="field"&&!modal) pause(); });
   new ResizeObserver(fit).observe(cv); window.addEventListener("resize",fit); fit();
-})();
+});

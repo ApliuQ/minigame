@@ -38,18 +38,22 @@ test("Car Escape: all 42 boards have distinct layouts and replay their BFS minim
   assert.ok(S.solve(L[41]).some((a)=>a.d===4));
 });
 
-test("Car Escape: blocked slide keeps its origin, one-way curbs and gate pressure govern exit",()=>{
+test("Car Escape: overdrag stops at the last open space; a fully blocked slide cannot commit",()=>{
   const l=S.level({cars:[[0,2,1,2],[2,3,0,2]],exits:2,plate:5,par:2});
   const run=S.start(l);
-  assert.deepEqual(S.move(l,run.state,1,0,3),{why:"hit",bump:1});
-  assert.deepEqual(S.move(l,run.state,1,1,2),{why:"gate",bump:1});
-  assert.deepEqual(S.move(l,run.state,0,3,3),{why:"oneway",bump:1});
+  assert.deepEqual(S.move(l,run.state,1,0,3),{i:1,d:0,distance:1,to:16,gate:false});
+  assert.deepEqual(S.move(l,run.state,1,1,2,true),{i:1,d:1,distance:1,to:18,gate:false});
+  assert.deepEqual(S.move(l,run.state,0,3,3,true),{i:0,d:3,distance:1,to:40,gate:false});
   assert.deepEqual(S.move(l,run.state,0,1,2),{why:"axis",bump:0});
-  assert.equal(S.commit(run,S.move(l,run.state,1,0,3)),false);
+  const oneStep=S.move(l,run.state,1,0,3);
+  assert.deepEqual(S.move(l,S.next(run.state,oneStep),1,0,1),{why:"hit",bump:0});
+  assert.equal(S.commit(run,S.move(l,run.state,0,1,2)),false);
   assert.deepEqual(run.state,S.initial(l));
   S.commit(run,S.move(l,run.state,0,2,2));
   assert.equal(run.state.gate,true);
   assert.deepEqual(S.move(l,run.state,1,1,2),{i:1,d:1,distance:2,to:S.OUT,gate:true});
+  assert.notEqual(S.move(L[0],S.initial(L[0]),0,2,2).to,S.OUT);
+  assert.equal(S.move(L[0],S.initial(L[0]),0,2,2,true).to,S.OUT);
 });
 
 test("Car Escape: rotation checks its swept corner and traffic holds for both pedestrian and car",()=>{

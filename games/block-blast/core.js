@@ -216,8 +216,28 @@
     const remaining = run.collected.slice();
     for (const color of trial) if (color >= 10) remaining[color - 10]++;
     if (remaining.some((n,i) => n < run.level.goal[i])) return false;
-    const mask = maskOf(trial);
-    return run.tray.some((p) => p && possible(mask,p.id));
+    let budget = 2500;
+    const seen = new Set();
+    function wins(state) {
+      if (state.status === "won") return true;
+      if (state.status !== "play" || budget <= 0) return false;
+      const key = `${state.turn}:${state.round}:${state.tray.map((p) => p?.id ?? "-")}:${state.grid.map((v) => v < 10 ? Number(Boolean(v)) : v).join(",")}:${state.collected}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const mask = maskOf(state.grid);
+      for (const [slot,piece] of state.tray.entries()) {
+        if (!piece) continue;
+        for (const p of POS[piece.id]) {
+          if (p.mask & mask) continue;
+          if (budget-- <= 0) return false;
+          const candidate = { ...state, grid:state.grid.slice(), tray:state.tray.slice(), collected:state.collected.slice() };
+          place(candidate,slot,p.x,p.y);
+          if (wins(candidate)) return true;
+        }
+      }
+      return false;
+    }
+    return wins({ ...run, grid:trial, status:"play" });
   }
   function revive(run) {
     if (!canRevive(run)) return null;

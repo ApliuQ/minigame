@@ -1,20 +1,20 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
   const S=globalThis.CarEscape,A=globalThis.CarEscapeArt,{levels,districts}=S;
   const W=390,H=820,G=52,X=65,Y=275,Q=5*G;
   const cv=document.querySelector("canvas"),c=cv.getContext("2d",{alpha:false}),notice=document.querySelector("#announcement");
+  PocketArcade.guardRestarts(cv);
   const reduced=matchMedia("(prefers-reduced-motion: reduce)");
   const ink="#122f39",cream="#fff1cf",pale="#c8e2d5",muted="#accbc1",gold="#ffd577",rose="#ff9e8f",mint="#92e0be";
   const vectors=[[-1,0],[1,0],[0,-1],[0,1]],angles=[Math.PI,0,-Math.PI/2,Math.PI/2];
   const hues=["#21424a","#41464a","#344767","#30534e","#4a4263","#3a4c68"];
-  const describe=["沿车身滑动；长滑驶出，短滑挪一格","三格卡车更长，先给它腾出空间","跟随边缘箭头；反方向有路障","车轮经过黄色按钮，才能开启闸门","短车停到转盘圆心后，轻点旋转","先看剩余时间或步数，再选疏散路线"];
-  let data;
-  try { data=S.load(JSON.parse(localStorage.getItem(S.KEY)),levels.length); }
-  catch { data=S.load(null,levels.length); }
+  const describe=["沿车身滑动；长滑驶出，短滑挪一格","三格卡车更长，先给它腾出空间","跟随边缘箭头；反方向有路障","车轮经过黄色按钮，才能开启闸门","短车左端或上端对准转盘 · 轻点旋转","先看剩余时间或步数，再选疏散路线"];
+  const normalize=(raw)=>S.load(raw,levels.length);
+  let data=PocketArcade.readSave(S.KEY,normalize);
   let view="home",run,day=null,district=0,modal=null,report=null,buttons=[],pointer=null,tool=false;
   let anim=null,last=null,frame=null,toast="",until=0,audio;
   const open=()=>Math.min(levels.length,1+Math.max(0,...Object.keys(data.stars).map(Number)));
-  const save=()=>{ try { localStorage.setItem(S.KEY,JSON.stringify(data)); } catch {} };
+  const save=PocketArcade.saveStore(S.KEY,normalize,(latest)=>{ data=latest; PocketArcade.mute(audio,data.mute); paint(); });
   const say=(message)=>{ notice.textContent=message; };
   const paint=()=>{ if(frame===null) frame=requestAnimationFrame(draw); };
   const tell=(message)=>{ toast=message; until=performance.now()+2350; say(message); paint(); };
@@ -40,7 +40,7 @@
       const Audio=globalThis.AudioContext||globalThis.webkitAudioContext;
       if(!Audio) return;
       audio??=new Audio();
-      if(audio.state==="suspended") void audio.resume().catch(()=>{});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
     } catch {}
   }
   function cue(type) {
@@ -50,13 +50,13 @@
       const o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime+i*.065;
       o.type=type==="hit"?"triangle":"sine"; o.frequency.value=hz;
       g.gain.setValueAtTime(.045,t); g.gain.exponentialRampToValueAtTime(.001,t+.11);
-      o.connect(g); g.connect(audio.destination); o.onended=()=>{o.disconnect();g.disconnect();};
+      o.connect(g); g.connect(PocketArcade.output(audio)); o.onended=()=>{o.disconnect();g.disconnect();};
       o.start(t); o.stop(t+.12);
     });
   }
   const box=(...args)=>A.box(c,...args),line=(...args)=>A.line(c,...args),dot=(...args)=>A.dot(c,...args);
   function text(value,x,y,size=15,color=cream,align="center",weight=750,width=W-32) {
-    c.font=`${weight} ${size}px system-ui, "Microsoft YaHei", sans-serif`;
+    c.font=`${weight} ${size}px system-ui, "Pocket CJK", "Microsoft YaHei", sans-serif`;
     c.fillStyle=color; c.textAlign=align; c.textBaseline="middle"; c.fillText(value,x,y,width);
   }
   function button(id,x,y,w,h,label,fn,{fill="#31515a",color=cream,size=14,enabled=true}={}) {
@@ -75,7 +75,7 @@
   function foreground() {
     if(view==="home") {
       button("lobby",22,35,71,40,"大厅",()=>{ location.href="../../index.html"; });
-      button("mute",304,35,64,40,data.mute?"静音":"声音",()=>{ data.mute=!data.mute; save(); wake(); });
+      button("mute",304,35,64,40,data.mute?"静音":"声音",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); });
       pill("POCKET ARCADE   /   17",104,108,182,"#224957",mint);
       text("停车场大逃脱",195,173,44,cream,"center",950);
       text("先挪挡道的车，再把全场送上路。",195,222,15,pale);
@@ -122,7 +122,7 @@
         text(skin.name,49,y+25,18,cream,"left");
         A.car(c,104,y+77,106,skin.colors[0]); A.car(c,213,y+77,87,skin.colors[1],0,{scale:.81});
         button("skin-"+i,261,y+53,81,43,equipped?"使用中":owned?"使用":`${skin.cost} 金币`,()=>{
-          if(S.equip(data,i)) { save(); cue("gate"); tell(`已换上${skin.name}`); }
+          if(save((latest)=>S.equip(latest,i))) { cue("gate"); tell(`已换上${skin.name}`); }
           else tell("金币不足 · 通关或刷新星级可赚取金币");
         },{enabled:!equipped,fill:owned?"#517265":gold,color:owned?cream:ink});
       });
@@ -145,7 +145,7 @@
     if(Math.abs(main)<16) return {off:0,why:Math.abs(cross)>20?"axis":null};
     if(Math.abs(cross)>Math.abs(main)*1.35) return {off:0,why:"axis"};
     const d=(v?2:0)+Number(main>0),distance=Math.max(1,Math.round(Math.abs(main)/G));
-    const action=S.move(run.l,run.state,p.i,d,distance);
+    const action=S.move(run.l,run.state,p.i,d,distance,Math.abs(main)*cv.getBoundingClientRect().width/W>=120);
     return {d,action,off:action.why?Math.min(Math.abs(main),G*action.bump+10):Math.min(Math.abs(main),G*action.distance),why:action.why};
   }
   function borderPoint(d,j,inset=0) {
@@ -223,6 +223,13 @@
         {selected:tool||pointer?.i===i});
     });
     if(anim) drawMotion();
+    const turn=run.l.turn;
+    if(turn>=0&&run.state.cars.some((code,i)=>S.mask(run.l.cars[i],code)&(1<<turn))) {
+      const cx=X+(turn%5+.5)*G,cy=Y+(Math.floor(turn/5)+.5)*G;
+      c.beginPath(); c.arc(cx,cy,19,0,2*Math.PI); c.strokeStyle=ink; c.lineWidth=6; c.stroke();
+      c.strokeStyle=mint; c.lineWidth=3; c.stroke();
+      dot(c,cx+14,cy-14,10,ink); text("↻",cx+14,cy-14,15,mint);
+    }
     A.tree(c,31,Y-52,15); A.tree(c,359,Y+Q+48,15);
   }
   const waiting=()=>anim?.kind==="exit"&&anim.wait&&anim.t>=anim.travel&&anim.t<anim.travel+anim.wait?anim.traffic:"";
@@ -295,7 +302,7 @@
       button("resume",60,385,270,52,"继续疏散",resume,{fill:gold,color:ink});
       button("retry",60,455,130,49,"重新开始",()=>start(run.l,day));
       button("menu",200,455,130,49,day?"回大厅页":"街区选关",leaveRun);
-      button("mute",60,526,270,40,data.mute?"打开声音":"静音",()=>{ data.mute=!data.mute; save(); wake(); });
+      button("mute",60,526,270,40,data.mute?"打开声音":"静音",()=>{ save((latest)=>{ latest.mute=!latest.mute; }); wake(); });
     } else {
       const success=modal==="win";
       text(success?"道路畅通！":"疏散未完成",195,277,34,success?cream:rose,"center",950);
@@ -316,7 +323,7 @@
     resume(); tool=false; tell("已撤回上一手 · 本局最高一星");
   }
   function finish(win,reason) {
-    if(win) { report=S.award(data,run,run.l.id,day); save(); }
+    if(win) report=save((latest)=>S.award(latest,run,run.l.id,day));
     else report={reason};
     modal=win?"win":"lose"; anim=null; pointer=null; tool=false;
     cue(win?"win":"lose"); say(win?`道路畅通，获得 ${report.stars} 星`:reason); paint();
@@ -394,7 +401,7 @@
     const r=cv.getBoundingClientRect();
     return {x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height};
   }
-  const atButton=({x,y})=>buttons.find((b)=>x>=b.x&&x<=b.x+b.w&&y>=b.y&&y<=b.y+b.h);
+  const atButton=({x,y})=> PocketArcade.targetAt(cv, W, H, buttons, x, y);
   cv.addEventListener("pointerdown",(e)=>{
     if(pointer||e.button!==0) return;
     const p=point(e),b=atButton(p);
@@ -416,14 +423,17 @@
     const old=pointer,p=point(e); pointer=null;
     if(apply&&old.button) {
       const b=atButton(p);
-      if(b?.id===old.button) b.fn();
+      if(b?.id===old.button) PocketArcade.activate(cv, b, e);
     } else if(apply&&!modal&&!anim&&old.i!==undefined) {
       old.dx=p.x-old.x; old.dy=p.y-old.y;
       const dist=Math.hypot(old.dx,old.dy),code=run.state.cars[old.i];
       if(tool) {
         if(dist<18&&carAt(p.x,p.y)===old.i) animate(old.i,{i:old.i,d:4,to:S.OUT,gate:run.state.gate});
       } else if(dist<16) {
-        if(run.l.turn>=0&&code%25===run.l.turn&&run.l.cars[old.i]===2) animate(old.i,S.move(run.l,run.state,old.i,4,0));
+        const length=run.l.cars[old.i],hint=S.turnHint(run.l,code,length);
+        if(hint==="anchor") tell("将短车左端或上端移到转盘上，再轻点旋转");
+        else if(hint==="short") tell("只有两格短车能使用转盘");
+        else if(run.l.turn>=0&&code%25===run.l.turn) animate(old.i,S.move(run.l,run.state,old.i,4,0));
         else tell("沿车头或车尾方向滑动");
       } else {
         const result=motionPreview(old);
@@ -436,10 +446,10 @@
   cv.addEventListener("pointerup",(e)=>lift(e,true));
   cv.addEventListener("pointercancel",(e)=>lift(e,false));
   cv.addEventListener("lostpointercapture",(e)=>lift(e,false));
-  document.addEventListener("visibilitychange",()=>{
-    if(document.hidden) { pause(); if(audio?.state==="running") void audio.suspend().catch(()=>{}); }
-    else { last=null; paint(); }
+  PocketArcade.onBackground(()=>{
+    pause();
   });
+  document.addEventListener("visibilitychange",()=>{ if(!document.hidden) { last=null; paint(); } });
   window.addEventListener("resize",paint);
   paint();
-})();
+});

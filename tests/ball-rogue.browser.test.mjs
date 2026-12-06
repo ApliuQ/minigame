@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { chromium } from "playwright";
 import S from "../games/ball-rogue/core.js";
+import { watchCanvasText } from "./fixtures/canvas-text.mjs";
 
 const url=new URL("../games/ball-rogue/index.html",import.meta.url).href;
 const shots=process.env.BALL_ROGUE_SCREENSHOTS,key="pocket-arcade:ball-rogue:v1";
@@ -39,6 +40,8 @@ test("Ball Rogue: touch controls, saved shop, and first Boss cleared by aimed vo
       assert.equal((await snap()).phase,"fire");
     }
     await tap(195,527); assert.equal(await screen(),"field");
+    t.diagnostic(`reproduction seed: ${(await snap()).seed}`);
+    assert.equal((await snap()).seed,991);
     await tap(250,69);
     assert.match(await page.locator("#announcement").textContent(),/2 倍速/);
     await tap(250,69);
@@ -128,5 +131,50 @@ test("Ball Rogue: touch controls, saved shop, and first Boss cleared by aimed vo
     assert.ok(final.turn>=26); assert.ok(!final.bricks.some((b)=>b.type==="boss"));
     t.diagnostic(`${final.turn-1} touch volleys reached turn ${final.turn} without a Boss brick`);
     assert.deepEqual(errors,[]);
+  } finally { await browser.close(); }
+});
+
+test("Ball Rogue: short-screen HUD edges and aggregated feedback leave brick HP visible",async()=>{
+  const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
+  try {
+    const page=await browser.newPage({ viewport:{width:375,height:667},isMobile:true,hasTouch:true });
+    const time=Date.UTC(2026,11,5,12);
+    await page.clock.install({time}); await page.clock.pauseAt(time+1000);
+    const raw=await readFile(new URL("core.js",url),"utf8");
+    await page.route("**/core.js",route=>route.fulfill({contentType:"application/javascript",body:`${raw}
+      const create=Rogue.create;
+      Rogue.create=(p)=>globalThis.played=create(p,991);`}));
+    await page.goto(url); await page.clock.runFor(65);
+    const canvas=page.locator("canvas");
+    const tap=async(x,y,offset=0)=>{
+      const r=await canvas.boundingBox();
+      await page.touchscreen.tap(r.x+x*r.width/390,r.y+y*r.height/820+offset);
+      await page.clock.runFor(40);
+    };
+    await tap(195,592,-21);
+    assert.equal(await canvas.getAttribute("data-screen"),"shop");
+    await tap(195,707);
+    await tap(195,527);
+    await tap(245,69.5,-21);
+    assert.match(await page.locator("#announcement").textContent(),/2 倍速/);
+    await tap(297,69.5,-21);
+    assert.equal(await canvas.getAttribute("data-screen"),"pause");
+    await tap(195,346);
+    await tap(347,69.5,-21);
+    assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).mute,key),true);
+    const labels=await watchCanvasText(page);
+    await page.evaluate(()=>{
+      const r=played;
+      r.bricks.length=0;
+      Rogue.addBrick(r,3,2,"normal",79);
+      r.combo=25;
+      for(let i=0;i<5;i++) r.events.push({type:"break",x:195,y:305,kind:"gem",gain:2},{type:"ring",x:195,y:305},{type:"hit",x:195,y:305,combo:5*(i+1)});
+    });
+    await tap(245,69.5);
+    const drawn=await labels.read();
+    assert.ok("+10 ◆   ·   +5 弹珠" in drawn);
+    assert.ok("79" in drawn && "连击 ×25" in drawn);
+    assert.ok(!("+1 弹珠" in drawn) && !("25 连击" in drawn));
+    if(shots) await page.screenshot({clip:await canvas.boundingBox(),path:join(shots,"ball-rogue-feedback.png")});
   } finally { await browser.close(); }
 });

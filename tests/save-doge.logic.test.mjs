@@ -46,6 +46,11 @@ test("Save Doge: stroke can't start on the dog or tunnel through it; ink and sta
   for (const [ratio,stars] of [[.7,3],[.9,2],[.99,1]]) {
     assert.equal(S.stars({ ...run,phase:"won",ink:run.level.ink*ratio }),stars);
   }
+  for (const [raw,shown,stars] of [[82.9,83,3],[83.4,83,3],[83.6,84,2],[94.4,94,2],[94.6,95,1]]) {
+    const cleared={ ...run,phase:"won",ink:run.level.ink*raw/100 };
+    assert.equal(S.inkPercent(cleared),shown);
+    assert.equal(S.stars(cleared),stars);
+  }
 });
 
 test("Save Doge: a misplaced line fails to protect the dog; hazard variants end the attempt",()=>{

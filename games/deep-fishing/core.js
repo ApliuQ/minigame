@@ -11,7 +11,7 @@
   const COLORS=["#f3bd79","#fb968f","#bcede0","#8eafe8","#caa6ef","#f2e0a0","#75d8dc","#f88091"];
   const FISH=REGIONS.flatMap((r)=>r.names.map((name,j)=>({
     id:r.i*8+j,name,region:r.i,form:j,color:COLORS[(j+r.i*2)%8],rarity:j===7?2:j>=5?1:0,
-    depth:[.14,.17,.27,.38,.49,.6,.72,.87][j],value:[6,8,10,12,16,23,32,50][j]+r.i*6,
+    depth:[.14,.17,.27,.38,.49,.6,.72,.87][j],value:r.i===0?[20,26,29,33,38,46,58,76][j]:[6,8,10,12,16,23,32,50][j]+r.i*6,
   })));
   const JELLY={ id:"jelly",name:"水母",form:8,color:"#d6a9e7",value:0 };
   const CHEST={ id:"chest",name:"宝箱",form:9,color:"#ffe28f",value:55 };
@@ -38,6 +38,7 @@
   function profile(v={},now=Date.now()) {
     const p={ coins:int(v.coins),deepest:int(v.deepest),region:clamp(int(v.region),0,REGIONS.length-1),
       upgrades:{},seen:{},away:Math.min(int(v.away)||now,now),daily:null };
+    p.selected=Number.isInteger(v.selected)&&v.selected>=0&&v.selected<=p.region?v.selected:p.region;
     for (const u of UP) p.upgrades[u.id]=clamp(int(v.upgrades?.[u.id]),0,u.max);
     for (const f of FISH) { const n=int(v.seen?.[f.id]); if (n) p.seen[f.id]=n; }
     if (v.daily?.date===today(now)) p.daily={ date:v.daily.date,count:int(v.daily.count),claimed:v.daily.claimed===true };
@@ -67,10 +68,12 @@
     let n=seed>>>0;
     return ()=>{ n=(Math.imul(n,1664525)+1013904223)>>>0; return n/4294967296; };
   }
+  const lineLimit=(p)=>285+p.upgrades.line*175;
+  const sheltered=(r)=>r.phase==="down"&&r.region.i===REGIONS.length-1&&r.depth<r.limit*.7;
   function create(p,area=0,seed=Date.now()) {
     const region=REGIONS[clamp(int(area),0,p.region)],rand=random(seed);
     const r={ region,rand,t:0,phase:"down",depth:0,maxDepth:0,x:W/2,target:W/2,
-      limit:Math.min(region.bottom,285+p.upgrades.line*175),capacity:5+p.upgrades.hook*2,
+      limit:Math.min(region.bottom,lineLimit(p)),capacity:5+p.upgrades.hook*2,
       sink:102+p.upgrades.sink*17,shot:p.upgrades.shot,fish:[],schools:[],caught:[],air:[],
       loot:0,hits:0,bestCombo:0,combo:0,lastHit:-Infinity,fly:0,settled:false,events:[],caughtTotal:0 };
     populate(r); return r;
@@ -175,7 +178,7 @@
     else r.depth-=154*dt;
     r.maxDepth=Math.max(r.maxDepth,Math.min(r.limit,r.depth));
     swim(r,dt);
-    for (const f of r.fish) {
+    if (!sheltered(r)) for (const f of r.fish) {
       if (!f.active || Math.abs(r.depth-f.d)>17 || Math.abs(r.x-f.x)>17) continue;
       touch(r,f);
     }
@@ -193,7 +196,7 @@
     }
     return true;
   }
-  const api={ W,H,LEFT,RIGHT,DT,CHAIN_WINDOW,REGIONS,FISH,JELLY,CHEST,UP,profile,daily,offline,cost,upgrade,unlock,claim,create,steer,step,pop,settle };
+  const api={ W,H,LEFT,RIGHT,DT,CHAIN_WINDOW,REGIONS,FISH,JELLY,CHEST,UP,profile,daily,offline,cost,upgrade,unlock,claim,create,lineLimit,sheltered,steer,step,pop,settle };
   if (typeof module==="object" && module.exports) module.exports=api;
   else root.DeepFishing=api;
 })(globalThis);

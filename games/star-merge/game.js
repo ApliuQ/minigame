@@ -1,4 +1,4 @@
-(function () {
+PocketArcade.ready.then(function () {
   "use strict";
 
   const P = globalThis.StarPhysics;
@@ -6,23 +6,23 @@
   const { W, H, LEFT, RIGHT, ROOF, FLOOR, LAUNCH, WARNING, LIMIT, TIERS } = P;
   const { ink, quiet, mint, lilac, amber, panel, mono } = A;
   const canvas = document.querySelector("canvas");
+  PocketArcade.guardRestarts(canvas);
   const ctx = canvas.getContext("2d", { alpha: false });
   const announcement = document.querySelector("#announcement");
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const key = "pocket-arcade:star-merge:v1";
   const names = { remove: "消除一颗", shake: "摇晃舱室" };
-  let profile = { best: 0, highest: 0, mute: false };
-  try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved) profile = {
+  function normalize(saved) {
+    return {
       best: Number.isSafeInteger(saved.best) && saved.best >= 0 ? saved.best : 0,
       highest: Number.isInteger(saved.highest) && TIERS[saved.highest] ? saved.highest : 0,
       mute: saved.mute === true,
     };
-  } catch {}
+  }
+  let profile = PocketArcade.readSave(key,normalize);
 
   let scene = "home";
-  let world, modal, pointer, audio, space;
+  let world, modal, pointer, audio, space, bay;
   let buttons = [];
   let frame = null;
   let lastFrame = 0;
@@ -35,10 +35,10 @@
   let particles = [];
   let shakeUntil = 0;
   let charges, rewarded;
+  let cssWidth = W, cssHeight = H;
+  let dropAfter = 0;
 
-  function save() {
-    try { localStorage.setItem(key, JSON.stringify(profile)); } catch {}
-  }
+  const save = PocketArcade.saveStore(key,normalize,(latest) => { profile=latest; PocketArcade.mute(audio,profile.mute); invalidate(); });
 
   function invalidate() {
     if (frame === null) frame = requestAnimationFrame(render);
@@ -57,6 +57,7 @@
   }
 
   function show(type) {
+    modal?.timer?.cancel();
     modal = type ? { type } : null;
     pointer = null;
     targeting = false;
@@ -66,6 +67,7 @@
 
   function begin() {
     world = P.createWorld();
+    dropAfter = 0;
     scene = "flight";
     aim = W / 2;
     charges = { remove: 1, shake: 1 };
@@ -78,6 +80,11 @@
     audioCue("start");
   }
 
+  function restart() {
+    begin();
+    dropAfter = performance.now() + 300;
+  }
+
   function home() {
     scene = "home";
     show(null);
@@ -88,8 +95,7 @@
   }
 
   function mute() {
-    profile.mute = !profile.mute;
-    save();
+    save((latest) => { latest.mute = !latest.mute; });
     if (!profile.mute) audioCue("drop");
     announcement.textContent = profile.mute ? "音效已关闭" : "音效已开启";
     invalidate();
@@ -101,7 +107,7 @@
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return;
       audio ??= new Audio();
-      if (audio.state === "suspended") void audio.resume().catch(() => {});
+      void PocketArcade.resumeAudio(audio).catch(()=>{});
       const steps = type === "merge" ? [0, 4, 7, 12] : type === "lost" ? [0, -3, -8]
         : type === "start" ? [0, 7] : [0];
       steps.forEach((note, i) => {
@@ -114,7 +120,7 @@
         gain.gain.setValueAtTime(0.001, start);
         gain.gain.exponentialRampToValueAtTime(type === "drop" ? 0.048 : 0.085, start + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.001, end);
-        osc.connect(gain).connect(audio.destination);
+        osc.connect(gain).connect(PocketArcade.output(audio));
         osc.onended = () => { osc.disconnect(); gain.disconnect(); };
         osc.start(start);
         osc.stop(end);
@@ -127,8 +133,10 @@
       const highest = Math.max(profile.highest, event.tier);
       const best = Math.max(profile.best, world.score);
       if (highest !== profile.highest || best !== profile.best) {
-        Object.assign(profile, { highest, best });
-        save();
+        save((latest) => {
+          latest.highest = Math.max(latest.highest, event.tier);
+          latest.best = Math.max(latest.best, world.score);
+        });
       }
       say(`${TIERS[event.tier].name}合成 · ${event.combo} 连 · 总分 ${world.score}`);
       audioCue("merge", event.tier, event.combo);
@@ -195,27 +203,31 @@
     }
   }
 
+  function settleReward(request) {
+    if (modal !== request || document.hidden) return;
+    charges[request.tool]++;
+    rewarded[request.tool] = true;
+    show(null);
+    say(`已补充一次「${names[request.tool]}」`);
+    audioCue("start");
+  }
+
   function reward() {
     const request = modal;
     if (request.waiting) return;
     request.waiting = true;
+    request.timer = PocketArcade.rewardTimer(700, () => settleReward(request));
+    request.timer.resume();
     invalidate();
-    setTimeout(() => {
-      if (modal !== request) return;
-      charges[request.tool]++;
-      rewarded[request.tool] = true;
-      show(null);
-      say(`已补充一次「${names[request.tool]}」`);
-      audioCue("start");
-    }, 700);
   }
 
   function button(id, x, y, w, h, label, run, options = {}) {
-    const { fill = "#182446", color = ink, stroke = "#536597", size = 15, radius = 13 } = options;
+    const { fill = "#182446", color = ink, stroke = "#536597", size = 15, radius = 13, minTouch = 0 } = options;
     const pressed = pointer?.button === id;
     A.box(ctx, x, y, w, h, radius, pressed ? "#375780" : fill, stroke);
     if (label) A.text(ctx, label, x + w / 2, y + h / 2, { color, size, align: "center", weight: 800 });
-    buttons.push({ id, x, y, w, h, run });
+    const hw = Math.max(w, minTouch * W / cssWidth), hh = Math.max(h, minTouch * H / cssHeight);
+    buttons.push({ id, x: x + (w - hw) / 2, y: y + (h - hh) / 2, w: hw, h: hh, run });
   }
 
   function centered(label, y, options) {
@@ -231,17 +243,17 @@
   }
 
   function soundButton() {
-    button("mute", 319, 34, 45, 43, "", mute, { radius: 12 });
-    glyph("M1 8 H6 L13 3 V21 L6 16 H1 Z", 330, 43);
-    glyph(profile.mute ? "M17 8 L23 16 M23 8 L17 16" : "M16 7 Q22 12 16 17 M19 4 Q28 12 19 20", 330, 43);
+    button("mute", 330, 34, 45, 43, "", mute, { radius: 12, minTouch: 44 });
+    glyph("M1 8 H6 L13 3 V21 L6 16 H1 Z", 341, 43);
+    glyph(profile.mute ? "M17 8 L23 16 M23 8 L17 16" : "M16 7 Q22 12 16 17 M19 4 Q28 12 19 20", 341, 43);
   }
 
   function heading() {
     A.text(ctx, "✦   POCKET ARCADE / 02", 24, 32, { family: mono, size: 11, color: lilac, weight: 800 });
     A.text(ctx, "星球合成", 23, 62, { size: 27, weight: 900 });
-    button("atlas", 216, 34, 46, 43, "", () => show("atlas"), { radius: 12 });
-    glyph("M1 4 Q8 2 12 6 Q16 2 23 4 V20 Q16 18 12 22 Q8 18 1 20 Z M12 6 V22", 226, 42);
-    button("pause", 268, 34, 45, 43, "", () => show("pause"), { radius: 12 });
+    button("atlas", 205, 34, 46, 43, "", () => show("atlas"), { radius: 12, minTouch: 44 });
+    glyph("M1 4 Q8 2 12 6 Q16 2 23 4 V20 Q16 18 12 22 Q8 18 1 20 Z M12 6 V22", 215, 42);
+    button("pause", 268, 34, 45, 43, "", () => show("pause"), { radius: 12, minTouch: 44 });
     A.box(ctx, 284, 46, 4, 19, 2, mint);
     A.box(ctx, 293, 46, 4, 19, 2, mint);
     soundButton();
@@ -322,14 +334,7 @@
     ctx.clip();
     const magnitude = !reduce.matches && !modal ? Math.max(0, (shakeUntil - now) / 240) * 4 : 0;
     if (magnitude) ctx.translate(Math.sin(now * 0.085) * magnitude, Math.cos(now * 0.071) * magnitude * 0.5);
-    A.ellipse(ctx, 195, 482, 140, 147, null, "#728dca15");
-    A.ellipse(ctx, 195, 482, 104, 111, null, "#728dca20");
-    A.ellipse(ctx, 195, 482, 67, 73, null, "#728dca25");
-    A.path(ctx, "M195 314 V643 M45 481 H345", null, "#728dca1a");
-    for (let i = 0; i < 11; i++) {
-      const x = 46 + i * 30;
-      A.path(ctx, `M${x} 661 v7`, null, "#7796cc75");
-    }
+    ctx.drawImage(bay, 39, 310, 312, 360);
     const danger = world.overflow > 0;
     ctx.save();
     ctx.setLineDash([5, 6]);
@@ -389,7 +394,8 @@
   }
 
   function action(id, y, label, run, prime = false) {
-    button(id, 51, y, 288, 46, label, run, prime ? { fill: "#93f2e5", stroke: null, color: "#122942" } : {});
+    button(id, 51, y, 288, 46, label, run, { minTouch: 44,
+      ...(prime ? { fill: "#93f2e5", stroke: null, color: "#122942" } : {}) });
   }
 
   function atlas() {
@@ -419,7 +425,7 @@
       A.planet(ctx, 5, 195, 271, 26);
       centered("采集舱暂停", 318, { size: 27, weight: 900 });
       action("resume", 356, "继续飞行", () => show(null), true);
-      action("restart", 418, "重新开局", begin);
+      action("restart", 418, "重新开局", restart);
       action("home", 473, "返回任务主页", home);
       action("lobby", 528, "返回游戏大厅", lobby);
     } else if (modal.type === "reward") {
@@ -443,7 +449,7 @@
       centered("本次航行结束", 319, { size: 27, weight: 900 });
       centered(`采集分 ${world.score}  /  最高分 ${profile.best}`, 357, { color: mint, size: 15 });
       centered("舱内天体越过警戒线太久", 387, { color: quiet, size: 12 });
-      action("restart", 423, "再次出航", begin, true);
+      action("restart", 423, "再次出航", restart, true);
       action("share", 482, "分享成绩", () => show("share"));
       action("home", 541, "返回任务主页", home);
     }
@@ -471,6 +477,8 @@
 
   function fit() {
     const box = canvas.getBoundingClientRect();
+    cssWidth = box.width || W;
+    cssHeight = box.height || H;
     const dpr = Math.min(3, devicePixelRatio || 1);
     const w = Math.max(1, Math.round(box.width * dpr));
     const h = Math.max(1, Math.round(box.height * dpr));
@@ -479,6 +487,7 @@
       canvas.height = h;
       ctx.setTransform(w / W, 0, 0, h / H, 0, 0);
       space = A.space(Math.max(1, w / W));
+      bay = A.bay(Math.max(1, w / W));
     }
     invalidate();
   }
@@ -490,7 +499,7 @@
   }
 
   function atButton(p) {
-    return buttons.findLast((b) => p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h);
+    return PocketArcade.targetAt(canvas, W, H, buttons, p.x, p.y);
   }
 
   function arena(p) {
@@ -501,7 +510,7 @@
     if (!event.isPrimary || event.button !== 0) return;
     const p = point(event);
     const button = atButton(p);
-    if (!button && !arena(p)) return;
+    if (!button && (!arena(p) || performance.now() < dropAfter)) return;
     pointer = { id: event.pointerId, button: button?.id };
     if (!button && !targeting) aim = p.x;
     canvas.setPointerCapture(event.pointerId);
@@ -526,7 +535,7 @@
     pointer = null;
     if (held.button) {
       const current = atButton(p);
-      if (current?.id === held.button) current.run();
+      if (current?.id === held.button) PocketArcade.activate(canvas, current, event);
     } else if (scene === "flight" && !modal) {
       if (targeting) {
         const body = world.bodies.findLast((b) => Math.hypot(p.x - b.x, p.y - b.y) <= b.r + 4);
@@ -558,9 +567,24 @@
 
   canvas.addEventListener("pointercancel", cancel);
   canvas.addEventListener("lostpointercapture", cancel);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden && scene === "flight" && world.status === "playing") show("pause");
+  PocketArcade.onBackground(() => {
+    if (scene !== "flight" || world.status !== "playing") return;
+    if (!modal) show("pause");
+    else {
+      modal.timer?.pause();
+      pointer = null;
+      clearClock();
+      invalidate();
+    }
   });
+  function foreground() {
+    if (document.hidden || scene !== "flight" || world.status !== "playing") return;
+    modal?.timer?.resume();
+    invalidate();
+  }
+  document.addEventListener("visibilitychange", foreground);
+  window.addEventListener("focus", foreground);
+  window.addEventListener("pageshow", foreground);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && scene === "flight" && (!modal || modal.type === "pause")) {
       show(modal ? null : "pause");
@@ -569,4 +593,4 @@
   new ResizeObserver(fit).observe(canvas);
   window.addEventListener("resize", fit);
   fit();
-})();
+});

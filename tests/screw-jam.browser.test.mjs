@@ -11,20 +11,31 @@ let browser;
 before(async () => { browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined }); });
 after(async () => { await browser?.close(); });
 
-async function visit(play, profile) {
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+async function visit(play, profile, { viewport = { width: 390, height: 844 }, dpr = 2, realtime = false } = {}) {
+  const page = await browser.newPage({ viewport, deviceScaleFactor: dpr, isMobile: true, hasTouch: true });
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
   try {
     const date = new Date(2026, 11, 5, 12);
-    await page.clock.install({ time: date });
-    await page.clock.pauseAt(new Date(date.getTime() + 1000));
+    if (!realtime) {
+      await page.clock.install({ time: date });
+      await page.clock.pauseAt(new Date(date.getTime() + 1000));
+    }
     if (profile) await page.addInitScript(([key, saved]) => {
       if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(saved));
     }, [key, profile]);
+    await page.addInitScript(() => {
+      const draw = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (/^工单 \d{2}$/.test(text)) window.orderReadout = text;
+        if (/^\d+ 颗待拆$/.test(text)) window.screwsLeft = Number.parseInt(text, 10);
+        draw.call(this, text, ...args);
+      };
+    });
     await page.goto(url);
-    await page.clock.runFor(50);
+    if (realtime) await page.locator('canvas[data-screen="home"]').waitFor();
+    else await page.clock.runFor(50);
     await play(page);
     assert.deepEqual(errors, []);
   } finally {
@@ -81,10 +92,70 @@ test("Screw Jam: real touch clears three orders and saves stars; hinged workshop
         await shot(page, "result");
       } else await tap(page, 195, 439);
     }
+    await tap(page, 195, 553);
+    assert.equal(await state(page), "home");
+    await tap(page, 195, 492);
+    assert.equal(await page.evaluate(() => window.orderReadout), "工单 04");
     await page.reload();
     await page.clock.runFor(50);
     assert.deepEqual(await saved(page), { best: { 1: 3, 2: 3, 3: 3 }, mute: true });
   });
+});
+
+test("Screw Jam: short viewport screw and pause edges, busy tools, and malformed order records", async () => {
+  await visit(async (page) => {
+    await tap(page, 195, 570);
+    await tap(page, 319, 559);
+    assert.equal(await state(page), "levels");
+    await tap(page, 195, 625);
+    await tap(page, 195, 492);
+    assert.equal(await page.evaluate(() => window.orderReadout), "工单 01");
+    const level = S.generate(1), move = S.solve(level)[0];
+    const { x, y } = S.pinPoint(level.boards[Math.floor(move / 3)], move % 3);
+    const box = await page.locator("canvas").boundingBox();
+    const edge = (lx, ly, dy) => page.touchscreen.tap(box.x + lx * box.width / S.W, box.y + ly * box.height / S.H + dy);
+    await edge(x, y, -18); await page.clock.runFor(27);
+    await tap(page, 197, 689);
+    assert.match(await page.locator("#announcement").textContent(), /正在拆卸 · 请稍候/);
+    await shot(page, "busy-tool");
+    await edge(287, 56.5, 20); await page.clock.runFor(45);
+    assert.equal(await state(page), "pause");
+  }, { best: { 999: 1 }, mute: true }, { viewport: { width: 360, height: 640 } });
+});
+
+if (process.env.SCREW_JAM_PERF) test("Screw Jam: order 30 animation cadence at DPR 3", { timeout: 30000 }, async (t) => {
+  const best = Object.fromEntries(Array.from({ length: 29 }, (_, i) => [i + 1, 3]));
+  await visit(async (page) => {
+    const box = await page.locator("canvas").boundingBox();
+    const touch = (x, y) => page.touchscreen.tap(box.x + x * box.width / S.W, box.y + y * box.height / S.H);
+    await touch(195, 492);
+    await page.locator('canvas[data-screen="workshop"]').waitFor();
+    const level = S.generate(30), solution = S.solve(level);
+    assert.equal(await page.evaluate(() => window.orderReadout), "工单 30");
+    await shot(page, "order-30-review");
+    const intervals = [];
+    let left = await page.evaluate(() => window.screwsLeft);
+    for (const move of solution.slice(0, 8)) {
+      const { x, y } = S.pinPoint(level.boards[Math.floor(move / 3)], move % 3);
+      await touch(x, y);
+      intervals.push(...await page.evaluate(() => new Promise((done) => {
+        const frames = [];
+        let start, last;
+        const next = (time) => {
+          start ??= time;
+          if (last !== undefined && time - start <= 430) frames.push(time - last);
+          last = time;
+          if (time - start < 900) requestAnimationFrame(next);
+          else done(frames);
+        };
+        requestAnimationFrame(next);
+      })));
+      assert.equal(await page.evaluate(() => window.screwsLeft), --left);
+    }
+    const summary = intervals.sort((a, b) => a - b), p95 = summary[Math.floor(summary.length * .95)];
+    t.diagnostic(`${summary.length} intervals · median ${summary[Math.floor(summary.length / 2)].toFixed(1)} ms · p95 ${p95.toFixed(1)} ms`);
+    assert.ok(summary.length > 150 && p95 <= 20);
+  }, { best, mute: true }, { dpr: 3, realtime: true });
 });
 
 test("Screw Jam: touch respects covered screws, failure, tool rescue, simulated refill and visibility pause", { timeout: 30000 }, async () => {

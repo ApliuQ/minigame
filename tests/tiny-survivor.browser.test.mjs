@@ -38,6 +38,25 @@ async function shot(page, name) {
   if (dir) await page.screenshot({ clip: await page.locator("canvas").boundingBox(), path: join(dir, `tiny-survivor-${name}.png`) });
 }
 
+test("Tiny Survivor: stale tab mute keeps earned gold and best after reload", async () => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const first = await context.newPage(), second = await context.newPage();
+    await Promise.all([first.goto(url), second.goto(url)]);
+    await second.evaluate((key) => localStorage.setItem(key, JSON.stringify({ coins: 72, best: 92, unlocked: ["chick"] })), saveKey);
+    await first.bringToFront();
+    await first.waitForFunction(() => document.querySelector("canvas").dataset.screen === "home");
+    await tap(first, 343, 50);
+    await first.reload();
+    const record = await first.evaluate((key) => JSON.parse(localStorage.getItem(key)), saveKey);
+    assert.equal(record.coins, 72);
+    assert.equal(record.best, 92);
+    assert.equal(record.mute, true);
+  } finally {
+    await context.close();
+  }
+});
+
 test("Tiny Survivor: real touch joystick, three-way upgrades and natural settlement; camp and pause persist", { timeout: 120000 }, async () => {
   await visit(async (page) => {
     await page.clock.runFor(60);
