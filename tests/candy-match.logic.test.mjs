@@ -23,7 +23,9 @@ test("Candy Match: 40 distinct legal starts and clean settled boards; goal-aware
     (zones[r.level.z]??=[]).push(r.movesUsed);
   }
   assert.equal(boards.size,40);
-  t.diagnostic(`40/40 won without tools; average moves by zone: ${zones.map((l)=>(l.reduce((a,b)=>a+b)/l.length).toFixed(1)).join(", ")}`);
+  const averages=zones.map((l)=>l.reduce((a,b)=>a+b)/l.length);
+  assert.ok(averages.every((mean,i)=>!i||mean>averages[i-1]),averages.join(", "));
+  t.diagnostic(`40/40 won without tools; average moves by zone: ${averages.map((mean)=>mean.toFixed(2)).join(", ")}`);
 });
 
 test("Candy Match: compare goal-aware route to three casual policies per order",t=>{

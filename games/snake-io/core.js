@@ -186,13 +186,13 @@
     }
     s.want=safe; s.boostWant=dash && highest> -5 && s.len>MIN+21;
   }
-  function move(r,s,dt) {
+  function move(r,s,dt,pressure) {
     s.guard=Math.max(0,s.guard-dt);
     if (s.id && r.t>=s.think) { choose(r,s); s.think=r.t+.105+(s.id%4)*.015; }
     s.boost=s.boostWant && s.len>MIN;
     const turn=(s.boost?3.15:4.4)*dt,delta=angle(s.a,s.want);
     s.a+=clamp(delta,-turn,turn);
-    const speed=(s.boost?220:s.id?101+(s.id%5)*4:119)-Math.min(18,(rad(s)-8)*.9),reach=speed*dt;
+    const speed=(s.boost?220:s.id?(101+(s.id%5)*4)*pressure:119)-Math.min(18,(rad(s)-8)*.9),reach=speed*dt;
     s.oldX=s.x; s.oldY=s.y; s.x+=Math.cos(s.a)*reach; s.y+=Math.sin(s.a)*reach;
     const first=SPACE-s.travel;
     for (let dist=first;dist<=reach;dist+=SPACE) addPoint(s,s.oldX+(s.x-s.oldX)*dist/reach,s.oldY+(s.y-s.oldY)*dist/reach);
@@ -256,9 +256,10 @@
   function step(r,dt=DT) {
     if (r.phase!=="play") return;
     r.t+=dt;
+    const pressure=r.t<=60?1:1+Math.min((r.t-60)/180,1)*.16;
     for (const s of r.snakes) {
       if (!s.alive && r.t>=s.until) respawn(r,s);
-      if (s.alive) move(r,s,dt);
+      if (s.alive) move(r,s,dt,pressure);
     }
     bake(r);
     const dead=[];

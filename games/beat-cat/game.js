@@ -87,7 +87,7 @@ PocketArcade.ready.then(function () {
       if(!old||score>old.score||full&&!old.full) {
         latest.best[key]=score>=(old?.score??0)?{score,grade,full:full||old?.full===true}:{...old,full};
       }
-      const unlock=run.status==="finished"&&score>=680000&&selected===latest.unlocked-1&&latest.unlocked<B.songs.length;
+      const unlock=run.status==="finished"&&score>=B.unlockScore(selected)&&selected===latest.unlocked-1&&latest.unlocked<B.songs.length;
       if(unlock) latest.unlocked++;
       return unlock;
     });
@@ -138,7 +138,7 @@ PocketArcade.ready.then(function () {
       text(`${entry.style} · ${entry.bpm} BPM`,x+12,y+40,11,muted,"left",650,107);
       text(locked?"未解锁":s.best[i*3+difficulty]?.grade??"待演奏",x+160,y+40,10,locked?muted:entry.color,"right",800,47);
       buttons.push({id:`song${i}`,x,y,w:171,h:58,fn:()=>{
-        if(locked) return say("上一首任一难度达到 B 级，即可解锁");
+        if(locked) return say(`上一首任一难度达到 ${displayScore(B.unlockScore(s.unlocked-1))} 分，即可解锁`);
         selected=i; paint();
       }});
     });
@@ -312,6 +312,8 @@ PocketArcade.ready.then(function () {
     mid(`平均偏差 ${bias}  ·  平均绝对偏差 ${absolute}`,480,12,cream);
     mid("仅统计命中起拍 · ±12 ms 为对拍 · 正值偏晚",505,11,muted);
     if(report.unlock) mid(`已解锁 · ${B.songs[s.unlocked-1].name}`,546,14,cyan);
+    else if(selected===s.unlocked-1&&s.unlocked<B.songs.length)
+      mid(`下一首解锁目标 · ${displayScore(B.unlockScore(selected))} 分`,546,14,muted);
     button("retry",21,596,348,49,"再演奏一次",begin,song().color,"#291e3d",16);
     button("back",21,663,348,45,"返回选曲",leave);
   }
