@@ -188,6 +188,7 @@
     return Math.round(Math.max(-180,Math.min(180,median*1000)));
   }
   const recommendation=(day,count=songs.length)=>((day%count)+count)%count;
+  const unlockScore=(songIndex)=>680000+songIndex*15000;
   g.BeatCat={INTRO,STEPS,WINDOWS,names,songs,beat,at,sectionAt,sequence,chart,verify,gradeFor,create,
-    judgment,score,stats,advance,press,regrip,slide,release,interrupt,calibration,recommendation};
+    judgment,score,stats,advance,press,regrip,slide,release,interrupt,calibration,recommendation,unlockScore};
 })(globalThis);

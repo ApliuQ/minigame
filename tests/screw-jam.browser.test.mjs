@@ -60,6 +60,20 @@ async function pull(page, level, move, wait = 960) {
   await page.clock.runFor(wait);
 }
 
+test("Screw Jam: touch speeds up final packing without skipping the result", async () => {
+  await visit(async (page) => {
+    await tap(page, 195, 492);
+    const level = S.generate(1), [a,b,c] = S.solve(level);
+    await pull(page,level,a);
+    await pull(page,level,b);
+    await tap(page,236,56);
+    assert.match(await page.locator("#announcement").textContent(),/拆卸动画 2 倍速/);
+    await pull(page,level,c,470);
+    assert.equal(await state(page),"won");
+    assert.equal((await saved(page)).best[1],3);
+  });
+});
+
 test("Screw Jam: real touch clears three orders and saves stars; hinged workshop and result screenshots", { timeout: 40000 }, async () => {
   await visit(async (page) => {
     assert.equal(await state(page), "home");

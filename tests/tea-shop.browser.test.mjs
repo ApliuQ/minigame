@@ -57,6 +57,24 @@ async function visit(play,observe = false) {
   } finally { await page.close(); }
 }
 
+test("Tea Shop: only the wait after the last customer can be accelerated", async () => {
+  await visit(async (page) => {
+    const labels = await watchCanvasText(page);
+    await tap(page,196,482);
+    assert.ok(!("1×" in await labels.read()));
+    await page.evaluate(() => {
+      played.next = played.level.jobs.length;
+      played.customers.fill(null);
+      played.time = Tea.LENGTH - 3;
+    });
+    await page.clock.runFor(45);
+    assert.ok("1×" in await labels.read());
+    await tap(page,236,62);
+    await page.clock.runFor(1600);
+    assert.equal(await state(page),"result");
+  },true);
+});
+
 test("Tea Shop: stale mute writes preserve income, stars and the next day", async () => {
   const context = await browser.newContext({ viewport:{ width:375,height:667 },isMobile:true,hasTouch:true });
   const origin = "http://tea-shop.test";

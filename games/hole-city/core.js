@@ -8,17 +8,17 @@
     van: [24, 16, 22], kiosk: [29, 22, 33, true], house: [38, 34, 46, true],
   };
   const THEMES = [
-    { name: "晴空市区", sign: "DOWNTOWN", ground: "#bddcb2", path: "#9fafd1", block: "#dbe8bd", water: "#74c4d9", accent: "#ec7c6b", pool: ["person","hydrant","cone","bench","car","tree","van","house"], goal: ["person","hydrant","cone"], pct: 0.56, limit: 88, plan: "grid" },
-    { name: "风铃公园", sign: "GREEN PARK", ground: "#a9d4a1", path: "#e6ce9e", block: "#c8e4a7", water: "#78c9c7", accent: "#f5a85e", pool: ["person","bench","shrub","bin","bike","tree","umbrella","kiosk"], goal: ["bench","shrub","bin"], pct: 0.55, limit: 90, plan: "pond" },
-    { name: "泡泡海滩", sign: "SUNNY BEACH", ground: "#f4d891", path: "#ddb879", block: "#ffeab1", water: "#76cee5", accent: "#f9837a", pool: ["person","umbrella","crate","bin","cart","shrub","kiosk","van"], goal: ["umbrella","cart","crate"], pct: 0.54, limit: 91, plan: "shore" },
-    { name: "星灯夜市", sign: "NIGHT MARKET", ground: "#65749d", path: "#505c84", block: "#8182a7", card: "#d4d5eb", water: "#53658d", accent: "#fa9c9c", pool: ["crate","person","cart","umbrella","bike","bin","car","kiosk"], goal: ["cart","umbrella","bike"], pct: 0.55, limit: 93, plan: "rows" },
-    { name: "南瓜农场", sign: "PUMPKIN FARM", ground: "#c6d38e", path: "#dfbb86", block: "#ded194", water: "#78b8c7", accent: "#df9161", pool: ["crate","shrub","cart","person","tree","kiosk","van","house"], goal: ["shrub","crate","cart"], pct: 0.56, limit: 94, plan: "rows" },
-    { name: "蓝桥运河", sign: "BLUE CANAL", ground: "#b7d4b6", path: "#b9b8d6", block: "#dee4b2", water: "#6dbbcc", accent: "#8590d1", pool: ["bike","bench","person","bin","crate","tree","car","house"], goal: ["bike","bench","car"], pct: 0.52, limit: 96, plan: "canal" },
-    { name: "橘子校园", sign: "ORANGE CAMPUS", ground: "#c1dca0", path: "#e0c2a0", block: "#f0e0a7", water: "#79c5d7", accent: "#ef997c", pool: ["bike","person","bench","bin","cone","tree","car","house"], goal: ["person","bike","bench"], pct: 0.60, limit: 96, plan: "plaza" },
-    { name: "奶霜雪镇", sign: "SNOW VILLAGE", ground: "#d3e4ec", path: "#aebfd4", block: "#eaf8fa", water: "#8ab8d4", accent: "#dc8892", pool: ["cone","hydrant","crate","bin","tree","van","house","shrub"], goal: ["hydrant","shrub","van"], pct: 0.52, limit: 98, plan: "grid" },
-    { name: "汽笛码头", sign: "WHISTLE PIER", ground: "#b7cbaf", path: "#d8b58c", block: "#e6cda1", water: "#5eb3cf", accent: "#e98567", pool: ["crate","cone","cart","bench","person","car","kiosk","van"], goal: ["crate","cart","van"], pct: 0.53, limit: 98, plan: "shore" },
-    { name: "蜜桃果园", sign: "PEACH ORCHARD", ground: "#b2ce8b", path: "#e4ba8c", block: "#d7db98", water: "#80bec5", accent: "#eb8e90", pool: ["shrub","crate","tree","cart","person","bike","van","house"], goal: ["tree","cart","shrub"], pct: 0.61, limit: 100, plan: "pond" },
-  ];
+    { name: "晴空市区", sign: "DOWNTOWN", ground: "#bddcb2", path: "#9fafd1", block: "#dbe8bd", water: "#74c4d9", accent: "#ec7c6b", pool: ["person","hydrant","cone","bench","car","tree","van","house"], goal: ["person","hydrant","cone"], plan: "grid" },
+    { name: "风铃公园", sign: "GREEN PARK", ground: "#a9d4a1", path: "#e6ce9e", block: "#c8e4a7", water: "#78c9c7", accent: "#f5a85e", pool: ["person","bench","shrub","bin","bike","tree","umbrella","kiosk"], goal: ["bench","shrub","bin"], plan: "pond" },
+    { name: "泡泡海滩", sign: "SUNNY BEACH", ground: "#f4d891", path: "#ddb879", block: "#ffeab1", water: "#76cee5", accent: "#f9837a", pool: ["person","umbrella","crate","bin","cart","shrub","kiosk","van"], goal: ["umbrella","cart","crate"], plan: "shore" },
+    { name: "星灯夜市", sign: "NIGHT MARKET", ground: "#65749d", path: "#505c84", block: "#8182a7", card: "#d4d5eb", water: "#53658d", accent: "#fa9c9c", pool: ["crate","person","cart","umbrella","bike","bin","car","kiosk"], goal: ["cart","umbrella","bike"], plan: "rows" },
+    { name: "南瓜农场", sign: "PUMPKIN FARM", ground: "#c6d38e", path: "#dfbb86", block: "#ded194", water: "#78b8c7", accent: "#df9161", pool: ["crate","shrub","cart","person","tree","kiosk","van","house"], goal: ["shrub","crate","cart"], plan: "rows" },
+    { name: "蓝桥运河", sign: "BLUE CANAL", ground: "#b7d4b6", path: "#b9b8d6", block: "#dee4b2", water: "#6dbbcc", accent: "#8590d1", pool: ["bike","bench","person","bin","crate","tree","car","house"], goal: ["bike","bench","car"], plan: "canal" },
+    { name: "橘子校园", sign: "ORANGE CAMPUS", ground: "#c1dca0", path: "#e0c2a0", block: "#f0e0a7", water: "#79c5d7", accent: "#ef997c", pool: ["bike","person","bench","bin","cone","tree","car","house"], goal: ["person","bike","bench"], plan: "plaza" },
+    { name: "奶霜雪镇", sign: "SNOW VILLAGE", ground: "#d3e4ec", path: "#aebfd4", block: "#eaf8fa", water: "#8ab8d4", accent: "#dc8892", pool: ["cone","hydrant","crate","bin","tree","van","house","shrub"], goal: ["hydrant","shrub","van"], plan: "grid" },
+    { name: "汽笛码头", sign: "WHISTLE PIER", ground: "#b7cbaf", path: "#d8b58c", block: "#e6cda1", water: "#5eb3cf", accent: "#e98567", pool: ["crate","cone","cart","bench","person","car","kiosk","van"], goal: ["crate","cart","van"], plan: "shore" },
+    { name: "蜜桃果园", sign: "PEACH ORCHARD", ground: "#b2ce8b", path: "#e4ba8c", block: "#d7db98", water: "#80bec5", accent: "#eb8e90", pool: ["shrub","crate","tree","cart","person","bike","van","house"], goal: ["tree","cart","shrub"], plan: "pond" },
+  ].map((theme,index) => ({ ...theme, pct: (52 + index) / 100, limit: 96 - index }));
   const SKINS = [
     { id: "blue", name: "晴空环", edge: "#6ce2ef", base: "#2e4d86", price: 0 },
     { id: "peach", name: "桃汽水", edge: "#ffb297", base: "#a74876", price: 18 },

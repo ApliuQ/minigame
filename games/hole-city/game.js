@@ -15,7 +15,7 @@ PocketArcade.ready.then(function () {
   const mapContext = mapCanvas.getContext("2d", { alpha: false });
   let profile = PocketArcade.readSave(key,S.profileFrom), scene = "home", modal = null, run, reward = 0, audio, background;
   let pointer, stick, frame = null, prev = 0, bank = 0, buttons = [], message = "", messageUntil = 0, notice;
-  let camera, shakeUntil = 0, floats = [], keys = new Set();
+  let camera, shakeUntil = 0, floats = [], keys = new Set(), speed = 1;
   const preview = [
     ["house",101,164,2],["tree",278,169,1],["kiosk",250,246,0],["car",107,253,1],
     ["cone",158,174,0],["person",143,218,3],["hydrant",275,265,2],["crate",206,274,0],
@@ -38,7 +38,7 @@ PocketArcade.ready.then(function () {
   function start(mode, index) {
     run = S.create(mode,index,profile.skin);
     A.pave(mapContext,run);
-    scene = "city"; floats = []; shakeUntil = 0;
+    scene = "city"; floats = []; shakeUntil = 0; speed = 1;
     camera = { x: run.player.x, y: run.player.y, zoom: 1.02 };
     show(null);
     say(mode === "arena" ? "小洞先觅食，大洞才能追" : "拖动走位 · 按目标清单进食");
@@ -122,7 +122,7 @@ PocketArcade.ready.then(function () {
   }
   function update(now) {
     const delta = prev ? Math.min(0.075,(now - prev) / 1000) : 0;
-    prev = now; bank += delta;
+    prev = now; bank += delta * (run.player.state === "up" ? 1 : speed);
     const dx = stick?.dx ?? (Number(keys.has("d") || keys.has("arrowright")) - Number(keys.has("a") || keys.has("arrowleft")));
     const dy = stick?.dy ?? (Number(keys.has("s") || keys.has("arrowdown")) - Number(keys.has("w") || keys.has("arrowup")));
     while (bank >= DT && run.status === "live") { S.step(run,dx,dy); bank -= DT; }
@@ -251,6 +251,9 @@ PocketArcade.ready.then(function () {
       const order = S.ranking(run);
       A.text(ctx,run.player.state === "up" ? `实时第 ${order.indexOf(run.player) + 1} 名` : "观战中",23,103,{ size:12,color:ink });
       A.text(ctx,`领先 · ${order[0].name}`,366,103,{ size:12,color:faded,align:"right" });
+      if (run.player.state !== "up") button("speed",195,39,64,42,`${speed}×`,() => {
+        speed = speed === 1 ? 2 : 1; prev = 0; say(`观战 ${speed} 倍速`);
+      });
       if (run.player.state === "up" && run.time < S.SHIELD_TIME) {
         const [x,y] = screenPoint(run.player.x,run.player.y);
         const r = (run.player.r + 9) * camera.zoom;

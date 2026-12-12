@@ -50,13 +50,24 @@ test("Save Doge: touch saves three-star runs through level 30, fails weak stroke
     assert.match(await notice.textContent(),/虚线提示/);
     await draw(first.ref,true);
     assert.equal(await phase(),"swarm");
-    await page.clock.runFor(3550); await shot("swarm");
+    const elapsed=async()=>Number(await cv.getAttribute("data-elapsed"));
+    const beforeNormal=await elapsed();
+    await page.clock.runFor(1000);
+    assert.ok(Math.abs(await elapsed()-beforeNormal-1)<.04);
+    await tap(106,754);
+    assert.match(await notice.textContent(),/2 倍速/);
+    const beforeFast=await elapsed();
+    await page.clock.runFor(1000);
+    assert.ok(Math.abs(await elapsed()-beforeFast-2)<.05);
+    await shot("swarm");
     await page.evaluate(()=>{
       Object.defineProperty(document,"hidden",{ value:true,configurable:true });
       document.dispatchEvent(new Event("visibilitychange"));
     });
     await page.clock.runFor(40); assert.equal(await screen(),"pause");
+    const paused=await elapsed();
     await page.clock.fastForward(12000); assert.equal(await phase(),"swarm");
+    assert.equal(await elapsed(),paused);
     await page.evaluate(()=>{ delete document.hidden; });
     await tap(195,316);
     await page.clock.runFor(6800);
@@ -66,6 +77,9 @@ test("Save Doge: touch saves three-star runs through level 30, fails weak stroke
     assert.equal((await state()).stars[1],3);
     await tap(195,516);
     await draw([[38,194],[104,199]]);
+    const restartElapsed=await elapsed();
+    await page.clock.runFor(500);
+    assert.ok(Math.abs(await elapsed()-restartElapsed-.5)<.04);
     await page.clock.runFor(7250);
     assert.equal(await phase(),"lost"); assert.equal(await screen(),"result");
     await shot("lost");

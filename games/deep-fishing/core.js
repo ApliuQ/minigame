@@ -7,7 +7,7 @@
     ["冰海","#90cef0","#1c396a",1100,910,["冰银鳕","蓝背鲱","雪斑鳚","极光鳉","冰晶鲉","玻璃鱼","极夜大比目","霜冠王鱼"]],
     ["深渊","#858dd3","#212042",2500,1190,["墨背鳀","黑口巨鱼","三脚鱼","月牙龙鱼","幽灵鲨","灯笼鮟鱇","透明管眼鱼","群星鲸"]],
     ["火山海沟","#e59d9f","#492439",5000,1490,["赤铜鲷","硫磺雀","熔纹鳗","烟霞蝠鲼","铁甲鲉","炭火龙鱼","赤玉皇带鱼","地心凤凰鱼"]],
-  ].map(([name,bright,dark,price,bottom,names],i)=>({ i,name,bright,dark,price,bottom,names }));
+  ].map(([name,bright,dark,price,bottom,names],i)=>({ i,name,bright,dark,price,bottom,names,jellyDrift:9+3*i }));
   const COLORS=["#f3bd79","#fb968f","#bcede0","#8eafe8","#caa6ef","#f2e0a0","#75d8dc","#f88091"];
   const FISH=REGIONS.flatMap((r)=>r.names.map((name,j)=>({
     id:r.i*8+j,name,region:r.i,form:j,color:COLORS[(j+r.i*2)%8],rarity:j===7?2:j>=5?1:0,
@@ -107,7 +107,7 @@
       if (f.spec===CHEST) { f.yaw=Math.sin(r.t*2+f.wave); continue; }
       if (f.spec===JELLY) {
         f.d=f.home+Math.sin(r.t*1.55+f.wave)*11;
-        f.x=clamp(f.x+Math.cos(r.t+f.wave)*9*dt,LEFT,RIGHT); continue;
+        f.x=clamp(f.x+Math.cos(r.t+f.wave)*r.region.jellyDrift*dt,LEFT,RIGHT); continue;
       }
       let x=0,y=0,v=0,w=0,sx=0,sy=0,n=0;
       for (const g of group) {

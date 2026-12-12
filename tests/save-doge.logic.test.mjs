@@ -70,6 +70,34 @@ test("Save Doge: a misplaced line fails to protect the dog; hazard variants end 
   }
 });
 
+test("Save Doge: bee pressure and ink constraint rise and generic shelters fail at choke points",()=>{
+  let count=0,speed=0,portion=0;
+  for (let n=1;n<=S.LEVELS;n++) {
+    const { beeCount,beeSpeed,ref,ink }=S.create(n).level;
+    const length=ref.slice(1).reduce((sum,[x,y],i)=>sum+Math.hypot(x-ref[i][0],y-ref[i][1]),0);
+    assert.ok(beeCount>=count && beeSpeed>speed && length/ink>=portion-.005);
+    [count,speed,portion]=[beeCount,beeSpeed,length/ink];
+  }
+  for (const n of [16,26,28,30]) {
+    const [x,y]=S.create(n).level.dog;
+    for (const points of [
+      [[x-72,y-53],[x+72,y-53]],
+      [[x-8,y-6],[x+40,y-6],[x+40,y-40],[x-8,y-40],[x-8,y-6]],
+    ]) {
+      const run=S.create(n);
+      S.begin(run,...points[0]);
+      for (const [i,[u,v]] of points.slice(1).entries()) {
+        const [a,b]=points[i],steps=Math.ceil(Math.hypot(u-a,v-b)/14);
+        for (let j=1;j<=steps;j++) S.extend(run,a+(u-a)*j/steps,b+(v-b)*j/steps);
+      }
+      if (S.release(run)) {
+        while (run.phase==="swarm") S.step(run);
+        assert.equal(run.phase,"lost",`level ${n}`);
+      } else assert.equal(run.phase,"draw",`level ${n}: terrain blocks the stroke`);
+    }
+  }
+});
+
 test("Save Doge: convex bodies stack, slope contacts rotate, springs bounce, and a fixed hinge responds to load",()=>{
   const ground=P.body(0,180,[P.box(350,24)]),a=P.body(0,143,[P.box(30,30)],{ mass:1 }),b=P.body(0,109,[P.box(28,28)],{ mass:1 });
   for (let i=0;i<680;i++) P.step([ground,a,b],S.DT);

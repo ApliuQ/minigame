@@ -26,15 +26,18 @@
       for (let y=3+shift;y<=5+shift;y++) for (let x=1+(z%2);x<=5+(z%2);x++) {
         if ((x+y+k+z)%3!==0) ground[y*COL+x].jelly=k===6||z>2&&x%2?2:1;
       }
+      if (z===4) for (const i of [51,52]) ground[i].jelly=2;
     }
     if (type==="ice"||type==="choc") {
       const p=type==="ice"?[27,28,35,36,41+shift,44+shift]:[33+shift,34+shift,41+shift,48+shift,50+shift];
       for (const a of p) ground[a][type]=type==="ice"&&z>=2&&a%2?2:1;
+      if (z===4 && type==="choc") ground[59].choc=1;
     }
     if (type==="cherry") {
       cherries.push((k===7?1:3)*COL+1+z%3);
       if (k===7||z>=3) cherries.push(4*COL+5+z%2);
       if (z>1) { ground[46].ice=1; ground[53].ice=1; }
+      if (z===4) for (const i of [54,56]) ground[i].ice=2;
     }
     const tally=ground.reduce((s,g)=>s+(g[type]||0),0);
     const goal=type==="score"?n===1?1450:1750+z*650:type==="collect"?14+z*4:type==="cherry"?cherries.length:tally;

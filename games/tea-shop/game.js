@@ -13,6 +13,9 @@ PocketArcade.ready.then(function () {
   const kinds = { normal:"#ede1e9",vip:"#ffe0a4",double:"#d5e7f0",picky:"#ffd4ca" };
   const clients = [0,1,2].map((i) => ({ x:15+i*121,y:153,w:118,h:174 }));
   let abandon;
+  let speed = 1;
+  const closing = () => run.next === run.level.jobs.length &&
+    !run.customers.some(Boolean) && !run.counter.some((cup) => cup?.job);
   const lobby = () => { location.href = "../../index.html"; };
   const paint = () => { if (frame === null) frame = requestAnimationFrame(draw); };
   const save = PocketArcade.saveStore(KEY,S.profileFrom,(latest) => {
@@ -32,7 +35,7 @@ PocketArcade.ready.then(function () {
   }
   function play(day = S.unlocked(profile)) {
     run = S.create(day,profile.gear); selection = -1; floaters = []; beat = 0; nextNote = 0;
-    screen = "shop"; show(null);
+    speed = 1; screen = "shop"; show(null);
     say(day === 1 ? "先选矮杯 · 按小票顺序制作" : `第 ${day} 天，开门营业！`);
     sound("open");
   }
@@ -71,7 +74,11 @@ PocketArcade.ready.then(function () {
     if ((beat % 2) === 1) tone(audio,hz/2,now,rush ? .16 : .27,.014);
   }
   function advance(now) {
-    if (previous) S.tick(run,Math.min(.1,(now-previous)/1000));
+    if (previous) {
+      const dt = Math.min(.1,(now-previous)/1000);
+      const steps = closing() ? speed : 1;
+      for (let i = 0; i < steps; i++) S.tick(run,dt);
+    }
     previous = now;
     for (const event of run.events) {
       if (event.type === "serve") {
@@ -236,6 +243,9 @@ PocketArcade.ready.then(function () {
     text(`◉ ${run.earned}`,132,55,{ size:16,color:berry });
     text(`已出餐 ${run.served} 份`,132,78,{ size:12,color:muted });
     button("pause",276,43,42,38,"Ⅱ",() => show("pause"),{ size:18 }); mute(43);
+    if (closing()) button("speed",208,42,55,41,`${speed}×`,() => {
+      speed = speed === 1 ? 2 : 1; previous = 0; say(`打烊倒计时 ${speed} 倍速`);
+    });
     text(rush ? "晚高峰 · 加快出餐！" : "★ 今日目标",21,107,{ size:11,color:berry });
     const next = run.level.targets.findIndex((n) => run.served < n);
     run.level.targets.forEach((n,i) => {

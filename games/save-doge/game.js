@@ -15,7 +15,7 @@ PocketArcade.ready.then(function () {
     return { stars,mute:saved.mute===true };
   }
   let data=PocketArcade.readSave(key,normalize);
-  let screen="home",modal=null,run,press,frame=null,last=null,carry=0,buttons=[],hint=false,audio,buzz,bursts=[],draftNote="";
+  let screen="home",modal=null,run,press,frame=null,last=null,carry=0,speed=1,buttons=[],hint=false,audio,buzz,bursts=[],draftNote="";
   const unlock=()=>{ let n=1; while (n<S.LEVELS&&data.stars[n]) n++; return n; };
   const paint=()=>{ if (frame===null) frame=requestAnimationFrame(draw); };
   const say=(words)=>{ notice.textContent=words; };
@@ -56,7 +56,7 @@ PocketArcade.ready.then(function () {
   function show(m) { modal=m; press=null; carry=0; last=null; if (m) hum(false); paint(); }
   function home() { hum(false); run=null; screen="home"; show(null); }
   function start(n) {
-    run=S.create(n); hint=false; screen="field"; bursts=[]; draftNote="";
+    run=S.create(n); hint=false; speed=1; screen="field"; bursts=[]; draftNote="";
     const ctx=scenery.getContext("2d"); ctx.clearRect(0,0,W,H); A.meadow(ctx,run.level.group);
     show(null); say("在空白处画一笔，抬手开始防守");
   }
@@ -71,7 +71,7 @@ PocketArcade.ready.then(function () {
   }
   function update(now) {
     if (run.phase!=="swarm") return;
-    if (last!==null) carry+=Math.min(.075,(now-last)/1000); last=now;
+    if (last!==null) carry+=Math.min(.075,(now-last)/1000)*speed; last=now;
     while (carry>=S.DT && run.phase==="swarm") { S.step(run); carry-=S.DT; }
     hum(run.phase==="swarm" && run.t>.25);
     for (const e of run.events) bursts.push({ ...e,at:now });
@@ -167,7 +167,8 @@ PocketArcade.ready.then(function () {
       button("retry",202,731,164,47,"重开本关",()=>start(run.level.n));
     } else {
       mid(run.t<6?"挡住蜂群！":"狗狗好像没那么怕了",704,{ size:15,color:dim });
-      big("retry",731,"重开本关",()=>start(run.level.n));
+      button("speed",24,731,163,47,`倍速 ${speed}×`,()=>{ speed=speed===1?2:1; last=null; say(`${speed} 倍速`); },true,16);
+      button("retry",202,731,164,47,"重开本关",()=>start(run.level.n));
     }
   }
   function menu(now) {
@@ -203,6 +204,7 @@ PocketArcade.ready.then(function () {
     canvas.dataset.screen=modal??screen;
     canvas.dataset.gameState=modal||screen==="levels"?"menu":screen==="field"?"playing":"ready";
     canvas.dataset.phase=screen==="field"?run.phase:"";
+    canvas.dataset.elapsed=screen==="field"?run.t.toFixed(3):"";
     if (screen==="field" && !modal && !document.hidden && run.phase==="swarm") paint();
   }
   function fit() {

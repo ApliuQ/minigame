@@ -57,6 +57,23 @@ async function harness(browser){
   return { page,c,tap,swipe,start,shot,get,runFor,skip,finish,wait,errors };
 }
 
+test("Candy Match: the speed control halves the opening swap animation",async()=>{
+  const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
+  try {
+    const h=await harness(browser),{ a,b }=choose(S.create(1));
+    await h.start(1);
+    await h.swipe(a,b);
+    await h.runFor(78);
+    assert.equal(await h.get("animation"),"swap");
+    await h.start(1);
+    await h.tap(221,52);
+    await h.swipe(a,b);
+    await h.runFor(78);
+    assert.notEqual(await h.get("animation"),"swap");
+    assert.deepEqual(h.errors,[]);
+  } finally { await browser.close(); }
+});
+
 for (const scenario of tests) test(`Candy Match touch tour: ${scenario.name}`,{ timeout:180000 },async(t)=>{
   const browser=await chromium.launch({ executablePath:process.env.CHROMIUM_PATH||undefined });
   try {
