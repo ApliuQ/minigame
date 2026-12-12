@@ -87,7 +87,7 @@
   }
   function spawn(run) {
     const i=run.spawned++, [x,y]=run.level.hives[i%run.level.hives.length],a=i*2.399;
-    run.bees.push({ x:x+Math.cos(a)*13,y:y+Math.sin(a)*11,vx:0,vy:0,phase:a,spd:84+(i*37%26)+run.level.group*4 });
+    run.bees.push({ x:x+Math.cos(a)*13,y:y+Math.sin(a)*11,vx:0,vy:0,phase:a,spd:run.level.beeSpeed+i*37%26 });
   }
   function steer(run,b,solids) {
     const i=cell(b.x,b.y), rank=run.nav[i];
@@ -172,7 +172,7 @@
   function step(run,dt=DT) {
     if (run.phase!=="swarm") return;
     run.t+=dt;
-    if (run.spawned<12+run.level.group*2 && run.t>=run.next) { spawn(run); run.next+=.105; }
+    if (run.spawned<run.level.beeCount && run.t>=run.next) { spawn(run); run.next+=.105; }
     mechanisms(run,dt);
     P.step(run.bodies,dt);
     const fail=hazard(run)||(beeStep(run,dt)?"bee":null);

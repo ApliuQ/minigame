@@ -142,6 +142,23 @@ test("Car Escape round one: fresh touch play cancels a drag, rebounds, yields on
   });
 });
 
+test("Car Escape: touch doubles the speed of a traffic-free rebound",async()=>{
+  await visit(async({tap,stat,step,slide,announce})=>{
+    await tap(195,610);
+    const [x,y]=center(L[0].start[2],L[0].cars[2]);
+    await slide(x,y,0,3);
+    await step(170);
+    assert.equal(await stat("motion"),"bump");
+    await step(400);
+    await tap(253,55);
+    assert.match(await announce(),/移车动画 2 倍速/);
+    await slide(x,y,0,3);
+    await step(170);
+    assert.equal(await stat("motion"),"");
+    assert.equal(await stat("moves"),"0");
+  },undefined,{width:375,height:667});
+});
+
 test("Car Escape: ordinary drags stop at the last slot or leave the lot; short-screen pause and mute respond at 21px",async()=>{
   await visit(async({tap,stat,slide,step,cars,rect,read})=>{
     await tap(336,55+21*820/rect.height);

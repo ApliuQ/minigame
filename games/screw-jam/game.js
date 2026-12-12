@@ -26,7 +26,7 @@ PocketArcade.ready.then(function () {
   const unlocked = () => Math.min(S.LEVELS, 1 + Object.keys(profile.best).length);
 
   let screen = "home", modal = null, selected = unlocked(), run, motion, blocked, audio, down, ads, backdrop;
-  let raf = null, buttons = [], hammer = false, note = "", until = 0, confetti;
+  let raf = null, buttons = [], hammer = false, note = "", until = 0, confetti, speed = 1;
   let boardLayers, pegboard;
   const queuedPoints = [];
   function paint() { if (raf === null) raf = requestAnimationFrame(render); }
@@ -47,7 +47,7 @@ PocketArcade.ready.then(function () {
     boardLayers = null;
     selected = level;
     run = S.create(S.generate(level)); screen = "workshop";
-    motion = blocked = confetti = null; hammer = false; until = 0; queuedPoints.length = 0; show(null);
+    motion = blocked = confetti = null; hammer = false; speed = 1; until = 0; queuedPoints.length = 0; show(null);
     chime("begin");
   }
   function chime(name) {
@@ -76,7 +76,16 @@ PocketArcade.ready.then(function () {
   }
   const inRect = (p, r) => p.x >= r.x && p.y >= r.y && p.x < r.x + r.w && p.y < r.y + r.h;
   const mid = (s, y, style) => A.text(ctx, s, 195, y, { ...style, align: "center" });
-  const scale = () => reduce.matches ? 0.38 : 1;
+  const scale = () => (reduce.matches ? 0.38 : 1) / speed;
+  function toggleSpeed() {
+    speed = speed === 1 ? 2 : 1;
+    if (motion) {
+      const now = performance.now(), next = scale();
+      motion.at = now - (now - motion.at) * next / motion.speed;
+      motion.speed = next;
+    }
+    say(`拆卸动画 ${speed} 倍速`);
+  }
 
   function button(id, x, y, w, h, label, fn, { color = ink, fill = paper, stroke = "#c39d79", size = 15, radius = 12, depth = false } = {}) {
     if (depth) A.box(ctx, x, y + 4, w, h, radius, "#6f372b");
@@ -188,6 +197,7 @@ PocketArcade.ready.then(function () {
     button("pause", 265, 36, 44, 41, "", pause, { radius: 12 });
     A.glyph(ctx, "pause", 287, 56, 1, primary);
     soundButton(36);
+    button("speed", 215, 36, 43, 41, `${speed}×`, toggleSpeed, { size: 15 });
     const elapsed = motion ? Math.max(0, ((motion.paused ?? now) - motion.at) / 1000 / motion.speed) : Infinity;
     drawRack(elapsed);
     pegboard ??= layer(358, BOTTOM - TOP + 4, (pen) => {

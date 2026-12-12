@@ -17,6 +17,10 @@ test("Hole City: ten deterministic themes, fifteen object models, and reachable 
     }
     const run = S.create("classic",i);
     let dx = 0, dy = 0;
+    if (i) {
+      assert.ok(theme.pct > S.THEMES[i-1].pct);
+      assert.ok(theme.limit < S.THEMES[i-1].limit);
+    }
     assert.equal(run.goal,Math.ceil(run.goalTotal * theme.pct));
     for (let frame = 0; run.status === "live"; frame++) {
       if (frame % 9 === 0) {

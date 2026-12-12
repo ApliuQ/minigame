@@ -14,12 +14,12 @@
     const add=(kind,x,y,w,h,angle=0)=>items.push({ kind,x,y,w,h,angle });
     const pit=(kind,x,y,w,h)=>hazards.push({ kind,x,y,w,h });
     let dog,reference;
-    if (group===3 || group===5 && i%2===1) {
+    if (group===3 || group===5) {
       const x=163+i*16,y=294+i*27,h=67+i%3*5;
       add("earth",195,637,354,28);
       add("earth",x,(150+y)/2,19,y-150);
       add("earth",x,(y+h+625)/2,19,625-y-h);
-      dog=[flip?296:93,608];
+      dog=[x+(flip?27:-27),608];
       const hx=flip?74:314;
       hives.push([hx,y-43]);
       if (i>=3 || group===5) hives.push([hx+(flip?12:-12),540]);
@@ -28,24 +28,19 @@
       if (i>=2) add("bomb",hx,603,27,24);
       if (group===5) {
         add("fan",flip?66:330,450,28,23);
-        pit("spikes",x+(flip?13:-64),610,51,14);
+        pit("spikes",x+(flip?-88:37),610,51,14);
       }
-    } else if (group===1 || group===5) {
-      const x=[183,206,155,227,189][i],y=526+i%3*14,w=135-i*2+(group===5?12:0);
+    } else if (group===1) {
+      const x=[183,206,155,227,189][i],y=526+i%3*14,w=135-i*2;
       add("earth",x,y+11,w,22);
       add("earth",195,656,354,14);
       dog=[x,y-16];
-      const kind=group===5?"lava":["water","lava","spikes","water","water"][i];
+      const kind=["water","lava","spikes","water","water"][i];
       pit(kind,19,y+72,352,653-(y+72));
-      if (i===2||group===5) pit("spikes",x+w/2+9,y-9,56,17);
+      if (i===2) pit("spikes",x+w/2+9,y-9,56,17);
       add("ramp",flip?311:70,422+i*8,73,14,flip?-.29:.29);
-      if (group===5) {
-        add("spring",flip?304:75,505,34,12);
-        add("crate",flip?85:311,256,26,26);
-        add(i===4?"bomb":"fan",flip?113:275,i===4?406:334,25,23);
-      }
       hives.push([i%2?68:311,278+i*8]);
-      if (i>=3||group===5) hives.push([i%2?321:69,359]);
+      if (i>=3) hives.push([i%2?321:69,359]);
       reference=arch(x,y,49+i%2*4,77+i%3*5);
     } else {
       const x=[192,218,145,242,173][i]+(group===4?5:0),y=600-(i%3)*12;
@@ -69,7 +64,9 @@
       reference=arch(x,y,49+i%3*3,77+i%2*13);
     }
     const length=reference.slice(1).reduce((d,p,i)=>d+Math.hypot(p[0]-reference[i][0],p[1]-reference[i][1]),0);
-    return { n,name:sets[group][i],group,items,hazards,hives,dog,ref:reference,ink:Math.ceil(length/(.70+i*.012)) };
+    const portion=Math.min(.80,.70+group*.018+i*.004);
+    return { n,name:sets[group][i],group,items,hazards,hives,dog,ref:reference,
+      ink:Math.ceil(length/portion),beeCount:12+Math.floor((n-1)*.4),beeSpeed:84+n-1 };
   }
   const api={ level,count:30 };
   if (typeof module==="object" && module.exports) module.exports=api;

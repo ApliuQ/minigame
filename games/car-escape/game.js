@@ -12,7 +12,7 @@ PocketArcade.ready.then(function () {
   const normalize=(raw)=>S.load(raw,levels.length);
   let data=PocketArcade.readSave(S.KEY,normalize);
   let view="home",run,day=null,district=0,modal=null,report=null,buttons=[],pointer=null,tool=false;
-  let anim=null,last=null,frame=null,toast="",until=0,audio;
+  let anim=null,last=null,frame=null,toast="",until=0,audio,speed=1;
   const open=()=>Math.min(levels.length,1+Math.max(0,...Object.keys(data.stars).map(Number)));
   const save=PocketArcade.saveStore(S.KEY,normalize,(latest)=>{ data=latest; PocketArcade.mute(audio,data.mute); paint(); });
   const say=(message)=>{ notice.textContent=message; };
@@ -22,7 +22,7 @@ PocketArcade.ready.then(function () {
     view=where; pointer=null; tool=false; modal=null; anim=null; last=null; toast=""; until=0; paint();
   }
   function start(l,d=null) {
-    go("field"); run=S.start(l); day=d; district=l.district; report=null;
+    go("field"); run=S.start(l); day=d; district=l.district; report=null; speed=1;
     say(day?"每日挑战开始":`第 ${l.id} 关开始，${describe[district]}`);
   }
   function today() {
@@ -265,6 +265,7 @@ PocketArcade.ready.then(function () {
   function field() {
     const {l}=run,left=run.state.cars.filter((code)=>code!==S.OUT).length;
     button("pause",301,34,66,43,"暂停",pause);
+    button("speed",220,34,66,43,`倍速 ${speed}×`,()=>{ speed=speed===1?2:1; say(`移车动画 ${speed} 倍速`); });
     text(day?"每日挑战":`第 ${l.id} 关`,24,49,28,cream,"left",900,260);
     text(day?day:districts[district],25,79,14,pale,"left");
     const section=(x,label,value,color=cream)=>{
@@ -366,16 +367,17 @@ PocketArcade.ready.then(function () {
     c.setTransform(w/W,0,0,h/H,0,0);
     if(view==="field"&&!modal&&!document.hidden) {
       const dt=last===null?0:Math.min(.1,(now-last)/1000); last=now;
-      run.time+=dt;
       if(anim) {
-        anim.t+=dt;
+        const moveTime=Math.min(anim.duration-anim.t,dt*speed);
+        anim.t+=moveTime;
+        run.time+=dt+moveTime*(1-1/speed);
         if(anim.t>=anim.duration) {
           if(anim.kind==="exit") cue("out");
           const moved=!anim.action.why;
           anim=null;
           if(moved) checkRun();
         }
-      }
+      } else run.time+=dt;
       if(!modal&&!anim&&run.l.seconds&&run.time>=run.l.seconds) finish(false,"时间用完");
     } else last=null;
     const gradient=c.createLinearGradient(0,0,W,H);

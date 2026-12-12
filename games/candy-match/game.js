@@ -20,14 +20,15 @@ PocketArcade.ready.then(function () {
   const labels={ score:"达到分数",collect:"收集点心",jelly:"清除果冻",ice:"解开冰层",choc:"清除巧克力",cherry:"运送樱桃" };
   const toolNames={ hammer:"棒棒糖锤",glove:"交换手套",ad:"模拟广告 +5 步" };
   let view="home",modal=null,run,zone=Math.floor((unlocked()-1)/8),btns=[],pointer,selected=-1,tool="",audio;
-  let request=null,queue=[],active=null,at=0,pauseAt=0,idle=performance.now(),frameNumber=0,adReturn="";
+  let request=null,queue=[],active=null,at=0,pauseAt=0,idle=performance.now(),frameNumber=0,adReturn="",speed=1;
+  const duration=()=>durations[active.kind]/speed;
   const paint=()=>{ if (request===null) request=requestAnimationFrame(draw); };
   function mode(v,m=null) {
     view=v; modal=m; pointer=null; paint();
   }
   const lobby=()=>{ location.href="../../index.html"; };
   const start=(n)=>{
-    run=S.create(n); zone=run.level.z; queue=[]; active=null; idle=performance.now(); selected=-1; tool="";
+    run=S.create(n); zone=run.level.z; queue=[]; active=null; idle=performance.now(); selected=-1; tool=""; speed=1;
     mode("field"); tell(`第 ${n} 关，${labels[run.level.type]}`);
   };
   const map=()=>{ mode("map"); };
@@ -35,6 +36,13 @@ PocketArcade.ready.then(function () {
   function resume() {
     if (active) at+=performance.now()-pauseAt;
     idle=performance.now(); mode("field");
+  }
+  function toggleSpeed() {
+    const now=performance.now(),next=speed===1?2:1;
+    if (active) at=now-(now-at)*speed/next;
+    speed=next;
+    tell(`消除动画 ${speed} 倍速`);
+    paint();
   }
   function ad() {
     if (!run.tools.ad) return;
@@ -209,6 +217,7 @@ PocketArcade.ready.then(function () {
     A.backdrop(c,run.level.z); soundBtn();
     text(`第 ${run.level.n} 关 · ${S.ZONES[run.level.z]}`,24,54,16,ink,"left",880);
     btn("pause",256,32,47,41,"Ⅱ",pause);
+    btn("speed",194,32,54,41,`${speed}×`,toggleSpeed);
     box(20,89,350,99,16,"#fff1d9","#bd929a");
     const k=run.level.type;
     text(k==="choc"?"待清巧克力":labels[k],40,112,13,muted); text("剩余步数",307,113,12,muted,"center");
@@ -254,8 +263,8 @@ PocketArcade.ready.then(function () {
   function draw(now) {
     request=null; btns=[];
     if (view==="field") {
-      if (!modal&&active&&now-at>=durations[active.kind]) take(now);
-      const p=active?Math.max(0,Math.min(1,((modal==="pause"?pauseAt:now)-at)/durations[active.kind])):0;
+      if (!modal&&active&&now-at>=duration()) take(now);
+      const p=active?Math.max(0,Math.min(1,((modal==="pause"?pauseAt:now)-at)/duration())):0;
       field(now,p);
     } else if (view==="home") homeView(); else mapView();
     if (modal) modalView();

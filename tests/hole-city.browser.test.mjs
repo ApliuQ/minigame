@@ -186,6 +186,17 @@ test("Hole City: held drag stays horizontal after resize; short-screen controls 
     assert.ok("观战中 · 镜头跟随领先者，等待结算" in await labels.read());
     assert.ok(!("单指拖动 · 比洞口小的都能吃" in await labels.read()));
     await shot(page,"arena-spectator");
+    await edge(227,60,-21);
+    assert.match(await page.locator("#announcement").textContent(),/观战 2 倍速/);
+    const time=()=>page.evaluate(()=>played.time);
+    const before=await time();
+    await page.clock.runFor(1000);
+    assert.ok(Math.abs(await time()-before-2)<.07);
+    await tap(page,292,60);
+    assert.equal(await state(page),"pause");
+    const paused=await time();
+    await page.clock.runFor(1000);
+    assert.equal(await time(),paused);
   });
 });
 
